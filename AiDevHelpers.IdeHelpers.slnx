@@ -6,6 +6,9 @@
     <Project Path="src/AiDevHelpers.IdeHelpers.Vsc/AiDevHelpers.IdeHelpers.Vsc.csproj" />
     <Project Path="src/AiDevHelpers.IdeHelpers.Dotnet/AiDevHelpers.IdeHelpers.Dotnet.csproj" />
   </Folder>
+  <Folder Name="/engines/">
+    <Project Path="src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/AiDevHelpers.IdeHelpers.Common.Tests/AiDevHelpers.IdeHelpers.Common.Tests.csproj" />
     <Project Path="tests/AiDevHelpers.IdeHelpers.Core.Tests/AiDevHelpers.IdeHelpers.Core.Tests.csproj" />
