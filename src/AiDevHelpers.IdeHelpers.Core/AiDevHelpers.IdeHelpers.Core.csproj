@@ -1,8 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <TargetFrameworks>net48;net10.0-windows</TargetFrameworks>
-    <RootNamespace>AiDevHelpers.IdeHelpers.Core</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>AiDevHelpers.Bridge</RootNamespace>
+    <AssemblyName>AiDevHelpers.IdeHelpers.Core</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="System.Text.Json" Version="10.0.10" />
+    <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" />
+  </ItemGroup>
 </Project>
