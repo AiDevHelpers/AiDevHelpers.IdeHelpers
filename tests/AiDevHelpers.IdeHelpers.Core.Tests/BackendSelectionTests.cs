@@ -68,3 +68,42 @@ public sealed class BackendSelectionTests
         Assert.Contains("nope", choice.Error);
     }
 }
+
+public sealed class CustomBackendSelectionTests
+{
+    [Fact]
+    public void ARegisteredCustomNameIsUsed()
+    {
+        var choice = BackendSelection.Choose("mytool", null, null, new[] { "mytool" });
+
+        Assert.Equal("mytool", choice.Backend);
+        Assert.Null(choice.Error);
+    }
+
+    [Fact]
+    public void AnUnregisteredCustomNameIsRefused()
+    {
+        var choice = BackendSelection.Choose("mytool", null, null, Array.Empty<string>());
+
+        Assert.Null(choice.Backend);
+        Assert.Contains("mytool", choice.Error);
+    }
+
+    [Fact]
+    public void AutoUsesARegisteredCustomPreference()
+    {
+        var choice = BackendSelection.Choose("auto", "mytool", null, new[] { "mytool" });
+
+        Assert.Equal("mytool", choice.Backend);
+        Assert.Null(choice.Note);
+    }
+
+    [Fact]
+    public void AutoFallsBackToDotnetForAnUnregisteredPreference()
+    {
+        var choice = BackendSelection.Choose("auto", "mytool", null, Array.Empty<string>());
+
+        Assert.Equal("dotnet", choice.Backend);
+        Assert.Contains("mytool", choice.Note);
+    }
+}

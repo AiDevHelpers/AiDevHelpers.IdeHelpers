@@ -5,19 +5,22 @@ public sealed record BackendChoice(string? Backend, string? Note, string? Error)
 
 /// <summary>
 /// Picks the backend for a new solution. An explicit <c>backend</c> wins. <c>auto</c> reads the repo setting, then the global
-/// setting, else dotnet. dotnet, vs and vscode are built.
+/// setting, else dotnet. Built-in backends are dotnet, vs and vscode. A registered custom backend (from the global settings) is
+/// accepted by name. An unregistered preferred name falls back to dotnet with a note.
 /// </summary>
 public static class BackendSelection
 {
     private static readonly string[] Built = ["dotnet", "vs", "vscode"];
     private static readonly string[] Known = ["auto", "dotnet", "vs", "vscode"];
 
-    public static BackendChoice Choose(string requested, string? repoPreferred, string? globalPreferred)
+    public static BackendChoice Choose(string requested, string? repoPreferred, string? globalPreferred, IReadOnlyCollection<string>? customNames = null)
     {
+        var custom = customNames ?? Array.Empty<string>();
         var name = string.IsNullOrWhiteSpace(requested) ? "auto" : requested.Trim().ToLowerInvariant();
-        if (!Known.Contains(name))
+        var isCustom = custom.Contains(name);
+        if (!Known.Contains(name) && !isCustom)
         {
-            return new BackendChoice(null, null, $"Unknown backend {requested}. Use auto, dotnet or vs.");
+            return new BackendChoice(null, null, $"Unknown backend {requested}. Use auto, dotnet, vs, vscode or a registered custom backend.");
         }
 
         if (name == "auto")
@@ -28,22 +31,17 @@ public static class BackendSelection
                 return new BackendChoice("dotnet", null, null);
             }
 
-            if (Built.Contains(preferred))
+            if (Built.Contains(preferred) || custom.Contains(preferred))
             {
                 return new BackendChoice(preferred, null, null);
             }
 
             return new BackendChoice(
                 "dotnet",
-                $"The preferred IDE {preferred} has no solution backend yet; created with dotnet.",
+                $"The preferred backend {preferred} is not registered; created with dotnet.",
                 null);
         }
 
-        if (Built.Contains(name))
-        {
-            return new BackendChoice(name, null, null);
-        }
-
-        return new BackendChoice(null, null, $"The {name} backend is not available yet. Use auto, dotnet or vs.");
+        return new BackendChoice(name, null, null);
     }
 }
