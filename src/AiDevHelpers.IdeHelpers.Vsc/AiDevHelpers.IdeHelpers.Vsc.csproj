@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
     <TargetFrameworks>net10.0</TargetFrameworks>
     <RootNamespace>AiDevHelpers.IdeHelpers.Vsc</RootNamespace>
   </PropertyGroup>
