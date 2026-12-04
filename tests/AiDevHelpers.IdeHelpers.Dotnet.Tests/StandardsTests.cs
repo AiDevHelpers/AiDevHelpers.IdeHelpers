@@ -20,7 +20,9 @@ public sealed class StandardsTests
       ["tests/AiDevHelpers.IdeHelpers.Common.Tests/AiDevHelpers.IdeHelpers.Common.Tests.csproj"] = "Tests the net48 Common project.",
       ["tests/AiDevHelpers.IdeHelpers.Core.Tests/AiDevHelpers.IdeHelpers.Core.Tests.csproj"] = "Tests the net48 Core project.",
       ["tests/AiDevHelpers.IdeHelpers.Vs.Tests/AiDevHelpers.IdeHelpers.Vs.Tests.csproj"] = "Tests the net48 Vs project.",
-      ["src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj"] = "Engine code shared by the Visual Studio bridge (net48) and the Roslyn helper; the VS host loads net48."
+      ["src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj"] = "Engine code shared by the Visual Studio bridge (net48) and the Roslyn helper; the VS host loads net48.",
+      ["src/AiDevHelpers.IdeHelpers.Vs/AiDevHelpers.IdeHelpers.Vs.csproj"] = "Visual Studio actions run inside the VS 2026 extension host, which loads .NET Framework 4.8.",
+      ["tests/AiDevHelpers.IdeHelpers.Vs.Tests/AiDevHelpers.IdeHelpers.Vs.Tests.csproj"] = "Tests the net48 Visual Studio actions."
     };
 
     [Fact]

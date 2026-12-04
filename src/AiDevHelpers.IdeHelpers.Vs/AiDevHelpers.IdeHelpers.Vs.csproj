@@ -1,8 +1,34 @@
 <Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Visual Studio actions (DTE) for the bridge. net48: it runs inside the Visual Studio 2026 extension host. Namespaces and the
+       Strings resource are kept from Core so the move does not change call sites. -->
   <PropertyGroup>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <TargetFrameworks>net48</TargetFrameworks>
-    <RootNamespace>AiDevHelpers.IdeHelpers.Vs</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AiDevHelpers.Installers.Vs2026.Core</RootNamespace>
+    <AssemblyName>AiDevHelpers.IdeHelpers.Vs</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.VisualStudio.SDK" Version="18.12.1606" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AiDevHelpers.IdeHelpers.Engines\AiDevHelpers.IdeHelpers.Engines.csproj" SetTargetFramework="TargetFramework=net48" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AiDevHelpers.Installers.Vs2026.Core" />
+    <InternalsVisibleTo Include="AiDevHelpers.Installers.Vs2026.Core.Tests" />
+    <InternalsVisibleTo Include="AiDevHelpers.IdeHelpers.Vs.Tests" />
+  </ItemGroup>
+
+  <!-- Roslyn: compile-time only (ExcludeAssets runtime); the running Visual Studio loads its own Roslyn. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0-1.26573.119" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.VisualStudio.LanguageServices" Version="5.12.0-1.26573.119" ExcludeAssets="runtime" />
+  </ItemGroup>
+
 </Project>
