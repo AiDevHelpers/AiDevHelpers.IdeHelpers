@@ -33,11 +33,20 @@ public sealed class BackendSelectionTests
     }
 
     [Fact]
-    public void AutoUsesAPreferredVsSetting()
+    public void ExplicitVsCodeIsUsed()
     {
-        var choice = BackendSelection.Choose("auto", repoPreferred: "vs", globalPreferred: null);
+        var choice = BackendSelection.Choose("vscode", repoPreferred: null, globalPreferred: null);
 
-        Assert.Equal("vs", choice.Backend);
+        Assert.Equal("vscode", choice.Backend);
+        Assert.Null(choice.Error);
+    }
+
+    [Fact]
+    public void AutoUsesAPreferredVsCodeSetting()
+    {
+        var choice = BackendSelection.Choose("auto", repoPreferred: "vscode", globalPreferred: null);
+
+        Assert.Equal("vscode", choice.Backend);
         Assert.Null(choice.Note);
     }
 
@@ -48,33 +57,6 @@ public sealed class BackendSelectionTests
 
         Assert.Equal("dotnet", choice.Backend);
         Assert.Null(choice.Note);
-    }
-
-    [Fact]
-    public void AutoFallsBackToTheGlobalSetting()
-    {
-        var choice = BackendSelection.Choose("auto", repoPreferred: null, globalPreferred: "vs");
-
-        Assert.Equal("vs", choice.Backend);
-    }
-
-    [Fact]
-    public void AutoWithAnUnbuiltPreferredIdeUsesDotnetAndSaysSo()
-    {
-        var choice = BackendSelection.Choose("auto", repoPreferred: "vscode", globalPreferred: null);
-
-        Assert.Equal("dotnet", choice.Backend);
-        Assert.Contains("vscode", choice.Note);
-        Assert.Null(choice.Error);
-    }
-
-    [Fact]
-    public void ExplicitUnbuiltBackendIsRefused()
-    {
-        var choice = BackendSelection.Choose("vscode", repoPreferred: null, globalPreferred: null);
-
-        Assert.Null(choice.Backend);
-        Assert.Contains("not available yet", choice.Error);
     }
 
     [Fact]

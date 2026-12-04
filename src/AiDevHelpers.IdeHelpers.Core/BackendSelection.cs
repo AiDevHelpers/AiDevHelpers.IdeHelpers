@@ -5,11 +5,11 @@ public sealed record BackendChoice(string? Backend, string? Note, string? Error)
 
 /// <summary>
 /// Picks the backend for a new solution. An explicit <c>backend</c> wins. <c>auto</c> reads the repo setting, then the global
-/// setting, else dotnet. dotnet and vs are built; a preferred IDE without a backend (vscode) falls back to dotnet with a note.
+/// setting, else dotnet. dotnet, vs and vscode are built.
 /// </summary>
 public static class BackendSelection
 {
-    private static readonly string[] Built = ["dotnet", "vs"];
+    private static readonly string[] Built = ["dotnet", "vs", "vscode"];
     private static readonly string[] Known = ["auto", "dotnet", "vs", "vscode"];
 
     public static BackendChoice Choose(string requested, string? repoPreferred, string? globalPreferred)
