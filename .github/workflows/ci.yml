@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev, wip]
+  pull_request:
+    branches: [main, dev, wip]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0   # Nerdbank.GitVersioning needs history
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore AiDevHelpers.IdeHelpers.slnx
+
+      - name: Build
+        run: dotnet build AiDevHelpers.IdeHelpers.slnx --no-restore -c Release
+
+      - name: Test
+        run: dotnet test AiDevHelpers.IdeHelpers.slnx --no-build -c Release
