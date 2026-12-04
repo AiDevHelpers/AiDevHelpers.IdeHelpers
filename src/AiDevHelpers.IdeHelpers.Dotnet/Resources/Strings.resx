@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.NetResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="TemplateHeaderMissing" xml:space="preserve"><value>dotnet new list did not print the expected table header.</value></data>
+  <data name="TemplateColumnCount" xml:space="preserve"><value>dotnet new list printed a table with an unexpected column count.</value></data>
+  <data name="AddInvalidName" xml:space="preserve"><value>The project name must be a C# identifier, with dots allowed between segments.</value></data>
+  <data name="AddFolderUnsafe" xml:space="preserve"><value>The folder {0} must stay inside the repo.</value></data>
+  <data name="AddFolderNotEmpty" xml:space="preserve"><value>The folder {0} already has files. Choose an empty folder.</value></data>
+  <data name="AddTemplateUnknown" xml:space="preserve"><value>The template {0} is not in dotnet new list.</value></data>
+  <data name="SolutionNewExists" xml:space="preserve"><value>The solution file {0} already exists.</value></data>
+  <data name="SolutionNewFormat" xml:space="preserve"><value>The format {0} is not supported. Use sln or slnx.</value></data>
+  <data name="SolutionNewFailed" xml:space="preserve"><value>dotnet new sln failed: {0}</value></data>
+  <data name="SolutionNewTemplateFolder" xml:space="preserve"><value>A solution template needs its own folder. Give a folder that is not the repo root.</value></data>
+  <data name="SolutionNewTemplateNote" xml:space="preserve"><value>The template picks its own solution format; format applies only to the sln template.</value></data>
+  <data name="FixTokenUnknown" xml:space="preserve"><value>The token is unknown or was already used. Plan again.</value></data>
+  <data name="FixTokenExpired" xml:space="preserve"><value>The token expired. Plan again.</value></data>
+</root>

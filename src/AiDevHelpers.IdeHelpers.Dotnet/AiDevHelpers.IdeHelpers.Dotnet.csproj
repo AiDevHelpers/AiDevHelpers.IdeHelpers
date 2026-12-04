@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net10.0</TargetFrameworks>
-    <RootNamespace>AiDevHelpers.IdeHelpers.Dotnet</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AiDevHelpers.Helpers.ProjectHelper</RootNamespace>
+    <AssemblyName>AiDevHelpers.IdeHelpers.Dotnet</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AiDevHelpers.IdeHelpers.Common/AiDevHelpers.IdeHelpers.Common.csproj" />
+    <ProjectReference Include="../../external/ProcessHelpers/src/AiDevHelpers.ProcessHelpers/AiDevHelpers.ProcessHelpers.csproj" />
+  </ItemGroup>
 </Project>
