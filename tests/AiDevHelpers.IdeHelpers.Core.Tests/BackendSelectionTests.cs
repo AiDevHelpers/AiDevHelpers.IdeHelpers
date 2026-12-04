@@ -17,10 +17,28 @@ public sealed class BackendSelectionTests
     [Fact]
     public void ExplicitDotnetIsUsedAsGiven()
     {
-        var choice = BackendSelection.Choose("dotnet", repoPreferred: "vs", globalPreferred: null);
+        var choice = BackendSelection.Choose("dotnet", repoPreferred: "vscode", globalPreferred: null);
 
         Assert.Equal("dotnet", choice.Backend);
         Assert.Null(choice.Error);
+    }
+
+    [Fact]
+    public void ExplicitVsIsUsed()
+    {
+        var choice = BackendSelection.Choose("vs", repoPreferred: null, globalPreferred: null);
+
+        Assert.Equal("vs", choice.Backend);
+        Assert.Null(choice.Error);
+    }
+
+    [Fact]
+    public void AutoUsesAPreferredVsSetting()
+    {
+        var choice = BackendSelection.Choose("auto", repoPreferred: "vs", globalPreferred: null);
+
+        Assert.Equal("vs", choice.Backend);
+        Assert.Null(choice.Note);
     }
 
     [Fact]
@@ -35,29 +53,25 @@ public sealed class BackendSelectionTests
     [Fact]
     public void AutoFallsBackToTheGlobalSetting()
     {
-        var choice = BackendSelection.Choose("auto", repoPreferred: null, globalPreferred: "dotnet");
+        var choice = BackendSelection.Choose("auto", repoPreferred: null, globalPreferred: "vs");
 
-        Assert.Equal("dotnet", choice.Backend);
+        Assert.Equal("vs", choice.Backend);
     }
 
-    [Theory]
-    [InlineData("vs")]
-    [InlineData("vscode")]
-    public void AutoWithAnUnbuiltPreferredIdeUsesDotnetAndSaysSo(string preferred)
+    [Fact]
+    public void AutoWithAnUnbuiltPreferredIdeUsesDotnetAndSaysSo()
     {
-        var choice = BackendSelection.Choose("auto", repoPreferred: preferred, globalPreferred: null);
+        var choice = BackendSelection.Choose("auto", repoPreferred: "vscode", globalPreferred: null);
 
         Assert.Equal("dotnet", choice.Backend);
-        Assert.Contains(preferred, choice.Note);
+        Assert.Contains("vscode", choice.Note);
         Assert.Null(choice.Error);
     }
 
-    [Theory]
-    [InlineData("vs")]
-    [InlineData("vscode")]
-    public void ExplicitUnbuiltBackendIsRefused(string requested)
+    [Fact]
+    public void ExplicitUnbuiltBackendIsRefused()
     {
-        var choice = BackendSelection.Choose(requested, repoPreferred: null, globalPreferred: null);
+        var choice = BackendSelection.Choose("vscode", repoPreferred: null, globalPreferred: null);
 
         Assert.Null(choice.Backend);
         Assert.Contains("not available yet", choice.Error);
