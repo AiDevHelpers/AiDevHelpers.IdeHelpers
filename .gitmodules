@@ -1,0 +1,3 @@
+[submodule "external/ProcessHelpers"]
+	path = external/ProcessHelpers
+	url = https://github.com/AiDevHelpers/AiDevHelpers.ProcessHelpers.git
