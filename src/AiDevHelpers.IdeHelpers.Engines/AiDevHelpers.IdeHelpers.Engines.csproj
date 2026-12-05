@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AiDevHelpers.IdeHelpers.Engines</RootNamespace>
-    <AssemblyName>AiDevHelpers.Installers.Vs2026.Engines</AssemblyName>
+    <AssemblyName>AiDevHelpers.IdeHelpers.Engines</AssemblyName>
   </PropertyGroup>
 
   <!-- Roslyn: the VS bridge loads Visual Studio's own Roslyn, so net48 excludes runtime assets. The helper ships its own. -->
