@@ -16,16 +16,23 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0   # Nerdbank.GitVersioning needs history
+          submodules: recursive   # Dotnet references external/ProcessHelpers
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: "10.0.x"
 
-      - name: Restore
-        run: dotnet restore AiDevHelpers.IdeHelpers.slnx
-
-      - name: Build
-        run: dotnet build AiDevHelpers.IdeHelpers.slnx --no-restore -c Release
-
-      - name: Test
-        run: dotnet test AiDevHelpers.IdeHelpers.slnx --no-build -c Release
+      # Vs is net48 with VSSDK references and needs the VS package feed, so CI
+      # builds and tests the library projects only. Vs is covered by the VS bridge gate.
+      - name: Restore, build and test
+        shell: bash
+        run: |
+          set -e
+          TESTS="
+            tests/AiDevHelpers.IdeHelpers.Common.Tests/AiDevHelpers.IdeHelpers.Common.Tests.csproj
+            tests/AiDevHelpers.IdeHelpers.Core.Tests/AiDevHelpers.IdeHelpers.Core.Tests.csproj
+            tests/AiDevHelpers.IdeHelpers.Dotnet.Tests/AiDevHelpers.IdeHelpers.Dotnet.Tests.csproj
+            tests/AiDevHelpers.IdeHelpers.Vsc.Tests/AiDevHelpers.IdeHelpers.Vsc.Tests.csproj"
+          for p in $TESTS; do dotnet restore "$p"; done
+          for p in $TESTS; do dotnet build "$p" --no-restore -c Release; done
+          for p in $TESTS; do dotnet test "$p" --no-build -c Release; done
