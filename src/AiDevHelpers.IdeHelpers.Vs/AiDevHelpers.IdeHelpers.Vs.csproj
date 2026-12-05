@@ -20,7 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="AiDevHelpers.IdeHelpers.Vs" />
+    <InternalsVisibleTo Include="AiDevHelpers.Installers.Vs2026.Core" />
+    <InternalsVisibleTo Include="AiDevHelpers.Installers.Vs2026.Core.Tests" />
     <InternalsVisibleTo Include="AiDevHelpers.IdeHelpers.Vs.Tests" />
     <InternalsVisibleTo Include="AiDevHelpers.IdeHelpers.Vs.Tests" />
   </ItemGroup>
