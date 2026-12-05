@@ -17,14 +17,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0   # Nerdbank.GitVersioning needs history
+          submodules: recursive   # Dotnet references external/ProcessHelpers
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: "10.0.x"
 
       - name: Pack
+        # bash stops on the first failed command; pwsh does not stop on native errors.
         # Vs is net48 with VSSDK references and ships through the VSIX, not NuGet.
+        shell: bash
         run: |
+          set -e
           dotnet pack src/AiDevHelpers.IdeHelpers.Common/AiDevHelpers.IdeHelpers.Common.csproj -c Release -o out
           dotnet pack src/AiDevHelpers.IdeHelpers.Core/AiDevHelpers.IdeHelpers.Core.csproj -c Release -o out
           dotnet pack src/AiDevHelpers.IdeHelpers.Dotnet/AiDevHelpers.IdeHelpers.Dotnet.csproj -c Release -o out
@@ -33,4 +37,7 @@ jobs:
 
       - name: Push to NuGet
         if: env.NUGET_API_KEY != ''
-        run: dotnet nuget push "out/*.nupkg" --api-key "$env:NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        shell: bash
+        run: |
+          set -e
+          dotnet nuget push "out/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
