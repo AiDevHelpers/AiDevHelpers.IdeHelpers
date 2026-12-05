@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>One parameter of the changed signature, in its new position. <see cref="FromOld"/> is the index of the old parameter it keeps
 /// (null for a new parameter), and <see cref="Value"/> is the argument a new parameter gives existing callers.</summary>

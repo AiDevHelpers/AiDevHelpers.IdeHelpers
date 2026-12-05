@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>
 /// Adds <c>Equals(object)</c>, <c>GetHashCode()</c> or <c>ToString()</c> to a class, struct or record, over the chosen fields and

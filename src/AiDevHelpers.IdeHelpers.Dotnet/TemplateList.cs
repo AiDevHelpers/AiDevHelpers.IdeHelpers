@@ -1,4 +1,5 @@
-namespace AiDevHelpers.Helpers.ProjectHelper;
+using AiDevHelpers.IdeHelpers.Common;
+namespace AiDevHelpers.IdeHelpers.Dotnet;
 
 /// <summary>One project template from <c>dotnet new list</c>. <see cref="Tags"/> holds the CLI's tag cell as one entry.</summary>
 public sealed record TemplateInfo(string Name, string ShortName, IReadOnlyList<string> Languages, IReadOnlyList<string> Tags);

@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>
 /// Merges the parts of a partial type into the part at the line (<c>ide_partial</c>, action merge). Each other part's members move to the

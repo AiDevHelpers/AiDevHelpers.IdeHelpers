@@ -3,7 +3,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>
 /// Deletes the members and types that <c>ide_find_unused</c> reported and a person confirmed (<c>ide_remove_unused</c>, unit 8.1). Each

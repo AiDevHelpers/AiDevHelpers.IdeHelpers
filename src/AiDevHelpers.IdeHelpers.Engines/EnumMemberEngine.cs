@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>
 /// Adds a member to an enum, and changes the value of one (<c>ide_add_enum_member</c>, <c>ide_edit_enum_member</c>). A value change is

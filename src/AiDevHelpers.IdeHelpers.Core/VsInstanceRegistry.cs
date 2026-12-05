@@ -5,7 +5,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>
 /// Lists running IDE instances from the manifests each one writes to

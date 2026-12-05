@@ -1,6 +1,7 @@
+using AiDevHelpers.IdeHelpers.Common;
 using AiDevHelpers.Common.Processes;
 
-namespace AiDevHelpers.Helpers.ProjectHelper;
+namespace AiDevHelpers.IdeHelpers.Dotnet;
 
 /// <summary>Creates the solution with <c>dotnet new</c>: the bare <c>sln</c> template with <c>--format</c>, or a listed solution template.</summary>
 public sealed class DotnetSolutionBackend(RunCommand run) : ISolutionBackend

@@ -1,9 +1,10 @@
+using AiDevHelpers.IdeHelpers.Common;
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using AiDevHelpers.Common;
 using AiDevHelpers.Common.Processes;
 
-namespace AiDevHelpers.Helpers.ProjectHelper;
+namespace AiDevHelpers.IdeHelpers.Dotnet;
 
 /// <summary>
 /// What to create. <paramref name="Template"/> is <c>sln</c> (a bare .slnx at <paramref name="Folder"/>, default the repo root) or a short

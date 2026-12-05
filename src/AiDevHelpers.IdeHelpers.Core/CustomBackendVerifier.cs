@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>Result of checking a backend file against its pinned hash.</summary>
 public sealed record CustomBackendVerifyResult(bool Ok, string? Error);

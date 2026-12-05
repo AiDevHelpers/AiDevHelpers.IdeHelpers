@@ -1,4 +1,4 @@
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>The Visual Studio instance a new solution is created in. Exactly one of Pid and Error is set.</summary>
 public sealed record VsTargetChoice(int? Pid, string? Error);

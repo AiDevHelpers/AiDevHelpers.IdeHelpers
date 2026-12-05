@@ -1,3 +1,4 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio;
@@ -6,7 +7,7 @@ using Microsoft.VisualStudio.Settings;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Shell.Settings;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Vs;
 
 /// <summary>
 /// Phase 4 shell services: status bar, activity log, settings read, task list. Each call goes through

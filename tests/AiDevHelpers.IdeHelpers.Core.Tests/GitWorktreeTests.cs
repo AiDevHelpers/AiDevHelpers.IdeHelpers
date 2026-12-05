@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using AiDevHelpers.Bridge;
+using AiDevHelpers.IdeHelpers.Core;
 using Xunit;
 
-namespace AiDevHelpers.Bridge.Tests;
+namespace AiDevHelpers.IdeHelpers.Core.Tests;
 
 /// <summary>Reads the branch and worktree folder of a solution from its git files.</summary>
 public sealed class GitWorktreeTests : IDisposable

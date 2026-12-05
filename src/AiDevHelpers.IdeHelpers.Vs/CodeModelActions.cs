@@ -1,3 +1,4 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,9 +12,9 @@ using Microsoft.CodeAnalysis.Completion;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.LanguageServices;
 using Microsoft.VisualStudio.Shell;
-using static AiDevHelpers.Installers.Vs2026.Core.MemberPlanning;
+using static AiDevHelpers.IdeHelpers.Engines.MemberPlanning;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Vs;
 
 /// <summary>
 /// Code elements of one file from Roslyn, through the Visual Studio workspace. Replaces the EnvDTE code model, which the

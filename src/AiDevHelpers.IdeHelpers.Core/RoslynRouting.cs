@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>One Roslyn helper's manifest, as the helper writes it to %ProgramData%\AiDevHelpers\roslyn-helpers\&lt;pid&gt;.json.
 /// <c>Framework</c> is <c>net10</c> or <c>net48</c>; a manifest without it is a net10 helper.</summary>

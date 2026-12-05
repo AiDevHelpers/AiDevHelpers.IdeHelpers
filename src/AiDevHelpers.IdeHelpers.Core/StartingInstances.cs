@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>
 /// Records a Visual Studio launch that has started but whose bridge has not written its manifest yet, so

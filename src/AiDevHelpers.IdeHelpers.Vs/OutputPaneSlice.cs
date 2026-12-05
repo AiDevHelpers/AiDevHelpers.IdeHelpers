@@ -1,8 +1,9 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Vs;
 
 /// <summary>
 /// One ranged read of a pane's text. <see cref="NextOffset"/> and <see cref="Anchor"/> are the cursor for the next call.

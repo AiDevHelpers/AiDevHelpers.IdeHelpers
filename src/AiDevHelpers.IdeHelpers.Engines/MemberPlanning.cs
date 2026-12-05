@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>Plans a method edit together with the members it needs: adds those members first, then plans the method on the result. Shared by the VS bridge and the Roslyn helper.</summary>
 internal static class MemberPlanning

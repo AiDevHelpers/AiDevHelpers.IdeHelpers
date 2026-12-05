@@ -1,4 +1,5 @@
-namespace AiDevHelpers.Helpers.ProjectHelper;
+using AiDevHelpers.IdeHelpers.Common;
+namespace AiDevHelpers.IdeHelpers.Dotnet;
 
 /// <summary>Repo-relative path rules, copied from McpBridge Common's ElevationFiles. Keep the two in step.</summary>
 internal static class PathRules

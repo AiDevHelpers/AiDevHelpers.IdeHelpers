@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>A custom solution backend the user registered in the global settings: a pinned .exe to run.</summary>
 public sealed record CustomBackendEntry(string Name, string Command, IReadOnlyList<string> Args, string Sha256);

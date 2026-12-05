@@ -1,3 +1,4 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System;
 using System.Collections.Generic;
 
@@ -5,7 +6,7 @@ using System.Linq;
 using EnvDTE;
 using Microsoft.VisualStudio.Shell;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Vs;
 
 /// <summary>
 /// Moves source files on disk after a namespace change, so folders match namespaces. Only SDK-style projects, which pick files up by

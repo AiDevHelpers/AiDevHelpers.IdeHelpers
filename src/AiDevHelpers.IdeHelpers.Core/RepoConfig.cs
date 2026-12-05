@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>Wait and cap limits from the "eventFilter" object, with their defaults.</summary>
 public sealed record EventFilterSettings(int WaitSeconds = 120, int MaxEvents = 20, int MaxEventTextChars = 300, int MaxSummaryMessageChars = 200, int MaxReplyChars = 6000);

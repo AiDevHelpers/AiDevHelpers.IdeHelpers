@@ -1,7 +1,8 @@
+using AiDevHelpers.IdeHelpers.Common;
 using AiDevHelpers.Common.Processes;
 using Xunit;
 
-namespace AiDevHelpers.Helpers.ProjectHelper.Tests;
+namespace AiDevHelpers.IdeHelpers.Dotnet.Tests;
 
 public sealed class SolutionNewTests : IDisposable
 {

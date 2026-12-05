@@ -1,6 +1,7 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System.Text.Json.Serialization;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Vs;
 /// <summary>One per-project build event as published on the event pipe. <see cref="Ok"/> is set only on the done event.</summary>
 public sealed record ProjectBuildEvent(
     [property: JsonPropertyName("project")] string Project,

@@ -3,10 +3,10 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AiDevHelpers.Bridge;
+using AiDevHelpers.IdeHelpers.Core;
 using Xunit;
 
-namespace AiDevHelpers.Bridge.Tests;
+namespace AiDevHelpers.IdeHelpers.Core.Tests;
 
 /// <summary>Tests that change ProgramData run one at a time, so they do not see each other's manifests.</summary>
 [Collection("ProgramData")]

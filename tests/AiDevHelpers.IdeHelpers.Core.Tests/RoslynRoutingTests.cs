@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using AiDevHelpers.Bridge;
+using AiDevHelpers.IdeHelpers.Core;
 using Xunit;
 
-namespace AiDevHelpers.Bridge.Tests;
+namespace AiDevHelpers.IdeHelpers.Core.Tests;
 
 // Routing of edit actions to a Roslyn helper for a VS Code solution, by the framework of the project each action touches.
 // The decision, the classification and the manifest pick are pure, so no pipe or process is needed.

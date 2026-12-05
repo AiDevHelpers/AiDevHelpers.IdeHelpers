@@ -1,3 +1,4 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -5,7 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Vs;
 
 // The single-file edit engine behind the replaceInFile bridge action. It follows FileEditHelper's rules: a byte-exact backup
 // before every write, the BOM kept, an atomic write, and a batch that stops at the first failing edit. It mirrors the VS Code

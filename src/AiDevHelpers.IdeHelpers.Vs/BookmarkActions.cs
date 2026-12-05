@@ -1,3 +1,4 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,7 +12,7 @@ using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.TextManager.Interop;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Vs;
 
 /// <summary>
 /// Visual Studio bookmarks for the bridge (D5, D17). Native bookmark markers are read from the text buffers of open

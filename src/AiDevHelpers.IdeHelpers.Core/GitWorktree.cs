@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>
 /// Reads the git branch and worktree folder of a solution from its files, without running git. A worktree or submodule has

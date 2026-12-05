@@ -1,7 +1,7 @@
-using AiDevHelpers.Bridge;
+using AiDevHelpers.IdeHelpers.Vs;
 using Xunit;
 
-namespace AiDevHelpers.Bridge.Tests;
+namespace AiDevHelpers.IdeHelpers.Vs.Tests;
 
 public sealed class OutputPaneSliceTests
 {

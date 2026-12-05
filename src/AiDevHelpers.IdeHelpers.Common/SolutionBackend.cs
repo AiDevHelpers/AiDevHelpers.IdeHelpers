@@ -1,4 +1,4 @@
-namespace AiDevHelpers.Helpers.ProjectHelper;
+namespace AiDevHelpers.IdeHelpers.Common;
 
 /// <summary>
 /// One solution to create. <paramref name="Folder"/> is repo-relative with forward slashes (empty for the repo root);

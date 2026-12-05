@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>
 /// Writes one manifest per running Visual Studio instance to %ProgramData%\AiDevHelpers\vs-instances\&lt;pid&gt;.json

@@ -1,4 +1,4 @@
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>The backend a new solution is created with, or why none can be used. Exactly one of Backend and Error is set.</summary>
 public sealed record BackendChoice(string? Backend, string? Note, string? Error);

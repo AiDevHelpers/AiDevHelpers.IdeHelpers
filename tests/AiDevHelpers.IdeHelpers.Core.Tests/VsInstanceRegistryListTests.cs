@@ -1,7 +1,7 @@
-using AiDevHelpers.Bridge;
+using AiDevHelpers.IdeHelpers.Core;
 using Xunit;
 
-namespace AiDevHelpers.Bridge.Tests;
+namespace AiDevHelpers.IdeHelpers.Core.Tests;
 
 /// <summary>The listing with an injected folder and process check (the seam the tray uses).</summary>
 public sealed class VsInstanceRegistryListTests : IDisposable

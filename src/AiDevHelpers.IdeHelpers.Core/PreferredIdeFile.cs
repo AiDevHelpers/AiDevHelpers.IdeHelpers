@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>Reads <c>preferredIde</c> from an <c>aidevhelpers.json</c> settings file. A missing or unreadable file gives null.</summary>
 public static class PreferredIdeFile

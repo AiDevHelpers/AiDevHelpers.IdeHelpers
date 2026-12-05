@@ -1,6 +1,7 @@
+using AiDevHelpers.IdeHelpers.Common;
 using AiDevHelpers.Common.Processes;
 
-namespace AiDevHelpers.Helpers.ProjectHelper;
+namespace AiDevHelpers.IdeHelpers.Dotnet;
 
 /// <summary>
 /// Runs one command to completion. Every <c>dotnet</c> call in this helper goes through this delegate, so tests substitute a fake.

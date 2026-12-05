@@ -4,10 +4,10 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using AiDevHelpers.Bridge;
+using AiDevHelpers.IdeHelpers.Core;
 using Xunit;
 
-namespace AiDevHelpers.Bridge.Tests;
+namespace AiDevHelpers.IdeHelpers.Core.Tests;
 
 /// <summary>Reads and writes .claude/aidevhelpers.json next to the solution.</summary>
 public sealed class RepoConfigTests : IDisposable

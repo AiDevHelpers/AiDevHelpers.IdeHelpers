@@ -1,4 +1,4 @@
-namespace AiDevHelpers.Bridge;
+namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>The VS Code instance a new solution's folder is opened in. Exactly one of Pid and Error is set.</summary>
 public sealed record VsCodeTargetChoice(int? Pid, string? Error);

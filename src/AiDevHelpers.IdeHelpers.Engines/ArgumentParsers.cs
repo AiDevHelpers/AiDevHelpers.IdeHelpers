@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>Reads the JSON arguments of a bridge request: required and optional values, and the arrays each action takes. Shared by the Visual Studio bridge and the Roslyn helper.</summary>
 internal static class ArgumentParsers

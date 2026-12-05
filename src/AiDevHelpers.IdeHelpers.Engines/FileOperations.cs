@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>
 /// Creates, moves and deletes source files on disk for the edit tools. Only SDK-style projects are touched: they pick up files by folder,

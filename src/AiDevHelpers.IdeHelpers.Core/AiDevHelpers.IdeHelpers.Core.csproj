@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <RootNamespace>AiDevHelpers.Bridge</RootNamespace>
+    <RootNamespace>AiDevHelpers.IdeHelpers.Core</RootNamespace>
     <AssemblyName>AiDevHelpers.IdeHelpers.Core</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>

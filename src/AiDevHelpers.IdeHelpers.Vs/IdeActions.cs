@@ -1,3 +1,4 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System.Text;
 using System;
 using System.Collections.Generic;
@@ -10,10 +11,9 @@ using System.Runtime.InteropServices;
 using EnvDTE;
 using EnvDTE80;
 
-using AiDevHelpers.Bridge;
-using static AiDevHelpers.Installers.Vs2026.Core.ArgumentParsers;
+using static AiDevHelpers.IdeHelpers.Engines.ArgumentParsers;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Vs;
 
 /// <summary>
 /// Implements the common IDE actions over the EnvDTE automation object. Must run on the Visual Studio UI thread.

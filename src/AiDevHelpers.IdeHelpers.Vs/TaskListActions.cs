@@ -1,7 +1,8 @@
+using AiDevHelpers.IdeHelpers.Engines;
 using System;
 using Microsoft.VisualStudio.Shell;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Vs;
 
 /// <summary>
 /// Tasks the bridge puts in the Visual Studio Task List (addTask, clearTasks). They live in one <see cref="TaskProvider"/>

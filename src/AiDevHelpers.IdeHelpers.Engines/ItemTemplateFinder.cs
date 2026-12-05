@@ -1,7 +1,7 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>One item template: what Add New Item offers, and the path to pass as <c>template</c> to <c>ide_add_project_item</c>.</summary>
 internal sealed class ItemTemplate(string name, string description, string language, string category, string path)

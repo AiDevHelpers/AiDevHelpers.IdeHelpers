@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 
-namespace AiDevHelpers.Installers.Vs2026.Core;
+namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>
 /// The plan-then-confirm flow every edit action shares: plan on a snapshot with a time limit, refuse logical documents,
