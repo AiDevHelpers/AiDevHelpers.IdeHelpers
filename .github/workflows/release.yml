@@ -11,8 +11,9 @@ permissions:
 jobs:
   publish:
     runs-on: windows-latest
-    env:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+    permissions:
+      contents: write   # gh release create needs write access to the repo
+      packages: write   # dotnet nuget push to the GitHub Packages feed
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -35,13 +36,29 @@ jobs:
           dotnet pack src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj -c Release -o out
           dotnet pack src/AiDevHelpers.IdeHelpers.Vsc/AiDevHelpers.IdeHelpers.Vsc.csproj -c Release -o out
 
-      - name: Push to NuGet
+      - name: Publish GitHub Release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          # Fail loudly when the secret is missing; a skipped push would look like success.
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "::error::NUGET_API_KEY secret is not set"
-            exit 1
+          # Tag pushes use their own tag; manual runs get a tag from the commit.
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="build-${GITHUB_SHA::7}"
           fi
-          dotnet nuget push out/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          ls out/*.nupkg > /dev/null   # fail if pack produced nothing
+          gh release create "$TAG" out/*.nupkg --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+
+      - name: Push to GitHub Packages feed
+        shell: bash
+        env:
+          FEED_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          # One feed for all AiDevHelpers packages, scoped to the repo owner.
+          dotnet nuget push out/*.nupkg \
+            --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
+            --api-key "$FEED_TOKEN" \
+            --skip-duplicate
