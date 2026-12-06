@@ -9,6 +9,7 @@ public sealed record VsCodeTargetChoice(int? Pid, string? Error);
 /// </summary>
 public static class VsCodeTarget
 {
+    /// <summary>Picks the VS Code instance to target.</summary>
     public static VsCodeTargetChoice Pick(IReadOnlyList<VsInstance> instances)
     {
         var code = instances.Where(i => string.Equals(i.Ide, "VsCode", StringComparison.OrdinalIgnoreCase)).ToList();

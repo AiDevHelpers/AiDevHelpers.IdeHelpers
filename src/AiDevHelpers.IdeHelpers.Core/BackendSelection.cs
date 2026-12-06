@@ -13,6 +13,7 @@ public static class BackendSelection
     private static readonly string[] Built = ["dotnet", "vs", "vscode"];
     private static readonly string[] Known = ["auto", "dotnet", "vs", "vscode"];
 
+    /// <summary>Chooses the backend from the requested, repo, and global preferences.</summary>
     public static BackendChoice Choose(string requested, string? repoPreferred, string? globalPreferred, IReadOnlyCollection<string>? customNames = null)
     {
         var custom = customNames ?? Array.Empty<string>();

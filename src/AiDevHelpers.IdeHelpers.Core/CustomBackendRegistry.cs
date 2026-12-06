@@ -20,6 +20,7 @@ public static class CustomBackendRegistry
     private static readonly Regex NamePattern = new("^[a-z][a-z0-9-]{1,31}$", RegexOptions.CultureInvariant);
     private static readonly Regex HashPattern = new("^[0-9a-fA-F]{64}$", RegexOptions.CultureInvariant);
 
+    /// <summary>Parses the custom backend registry JSON.</summary>
     public static CustomBackendParse Parse(string json)
     {
         var entries = new List<CustomBackendEntry>();

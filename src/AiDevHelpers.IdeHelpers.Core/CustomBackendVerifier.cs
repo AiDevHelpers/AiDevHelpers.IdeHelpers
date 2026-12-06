@@ -11,6 +11,7 @@ public sealed record CustomBackendVerifyResult(bool Ok, string? Error);
 /// </summary>
 public static class CustomBackendVerifier
 {
+    /// <summary>Verifies a custom backend file against its pinned SHA-256 hash.</summary>
     public static CustomBackendVerifyResult Verify(string path, string pinnedSha256)
     {
         if (!File.Exists(path))

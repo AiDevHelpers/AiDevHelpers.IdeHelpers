@@ -9,6 +9,7 @@ public sealed record VsTargetChoice(int? Pid, string? Error);
 /// </summary>
 public static class VsTarget
 {
+    /// <summary>Picks the Visual Studio target when no instance is open.</summary>
     public static VsTargetChoice PickEmpty(IReadOnlyList<VsInstance> instances)
     {
         var vs = instances.Where(i => string.Equals(i.Ide, "VisualStudio", StringComparison.OrdinalIgnoreCase)).ToList();
