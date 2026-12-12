@@ -153,6 +153,7 @@ public sealed class IdeActions(DTE2 dte)
             OptionalString(args, "project"),
             OptionalBool(args, "confirm") == true),
         "listDocuments" => ListDocuments(),
+        "listProjects" => ListProjects(),
         "dirtyDocuments" => DirtyDocuments(),
         "saveDocument" => SaveDocument(RequireString(args, "file"), OptionalBool(args, "confirm") == true),
         "closeDocument" => CloseDocument(RequireString(args, "file"), OptionalBool(args, "discardChanges") == true, OptionalBool(args, "confirm") == true),
@@ -1586,6 +1587,46 @@ public sealed class IdeActions(DTE2 dte)
         }
 
         return new { documents = list };
+    }
+
+    private const string SolutionFolderKind = "{66A26720-8FB5-11D2-AA7E-00C04F688DDE}";
+
+    // Every project in the solution, solution folders expanded, so the tree can be checked without the Solution Explorer.
+    private object ListProjects()
+    {
+        var list = new List<object>();
+        foreach (Project project in dte.Solution.Projects)
+        {
+            AddProject(project, list);
+        }
+
+        return new { projects = list };
+    }
+
+    private static void AddProject(Project project, List<object> list)
+    {
+        if (project.Kind == SolutionFolderKind)
+        {
+            foreach (ProjectItem item in project.ProjectItems)
+            {
+                if (item.SubProject is { } nested)
+                {
+                    AddProject(nested, list);
+                }
+            }
+
+            return;
+        }
+
+        try
+        {
+            list.Add(new { name = project.Name, fullName = project.FullName, kind = project.Kind });
+        }
+        catch (Exception ex)
+        {
+            // An unloaded project can refuse to report its file; list it by name rather than failing the whole call.
+            list.Add(new { name = project.Name, fullName = (string?)null, kind = project.Kind, error = ex.Message });
+        }
     }
 
     // Unsaved text of open text documents, for the code index. A buffer over the cap is left to the index's disk pass.
