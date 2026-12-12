@@ -106,4 +106,5 @@ extension.vsixmanifest
 merged.source.extension.vsixmanifest
 
 .aidevhelpers/user.json
+.aidevhelpers/
 **/Strings.qps-ploc.resx
