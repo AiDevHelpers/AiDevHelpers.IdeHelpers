@@ -1580,7 +1580,7 @@ public sealed class IdeActions(DTE2 dte)
     private object ListDocuments()
     {
         var list = new List<object>();
-        foreach (Document document in dte.Documents)
+        foreach (var document in DocumentListing.Documents(dte.Documents))
         {
             list.Add(new { fullName = document.FullName, saved = document.Saved, readOnly = document.ReadOnly });
         }
