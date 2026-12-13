@@ -15,6 +15,7 @@ public sealed record RoslynHelperManifest(
     [property: JsonProperty("solutionPath")] string SolutionPath,
     [property: JsonProperty("framework")] string? RawFramework = null)
 {
+    /// <summary>The target framework the helper serves; "net10" when the manifest omits it.</summary>
     // Newtonsoft passes null for a missing constructor argument (it ignores C# defaults), so the fallback lives here.
     [JsonIgnore]
     public string Framework => RawFramework ?? "net10";
