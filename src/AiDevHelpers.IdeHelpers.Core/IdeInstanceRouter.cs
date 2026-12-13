@@ -4,9 +4,10 @@ using System.IO;
 using System.IO.Pipes;
 using System.Linq;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
@@ -30,7 +31,7 @@ public static class IdeInstanceRouter
         var route = RoslynRouting.DecideAcross(action, ide, solutionPath, FileArguments(args), RoslynHelperRegistry.FindForSolution);
         if (route.Kind == RoslynRouteKind.NoHelper)
         {
-            return JsonSerializer.Serialize(new { ide = "VsCode", solution_path = solutionPath, ok = false, error = route.Error });
+            return JsonConvert.SerializeObject(new { ide = "VsCode", solution_path = solutionPath, ok = false, error = route.Error });
         }
 
         if (route.Kind == RoslynRouteKind.Helper && route.Helper is { } helper)
@@ -101,26 +102,26 @@ public static class IdeInstanceRouter
     private static List<string> FileArguments(object args)
     {
         var files = new List<string>();
-        var element = JsonSerializer.SerializeToElement(args);
-        if (element.ValueKind != JsonValueKind.Object)
+        var element = JToken.FromObject(args);
+        if (element is not JObject)
         {
             return files;
         }
 
         foreach (var key in new[] { "file", "anchorFile", "methodFile", "testFile", "targetFile" })
         {
-            if (element.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { } path)
+            if (element[key] is JValue { Type: JTokenType.String } value && (string?)value is { } path)
             {
                 files.Add(path);
             }
         }
 
         // Caller edits name the files whose call sites change, so they count toward the framework too.
-        if (element.TryGetProperty("callerEdits", out var edits) && edits.ValueKind == JsonValueKind.Array)
+        if (element["callerEdits"] is JArray edits)
         {
-            foreach (var edit in edits.EnumerateArray())
+            foreach (var edit in edits.Children())
             {
-                if (edit.TryGetProperty("file", out var path) && path.ValueKind == JsonValueKind.String && path.GetString() is { } callerFile)
+                if (edit["file"] is JValue { Type: JTokenType.String } path && (string?)path is { } callerFile)
                 {
                     files.Add(callerFile);
                 }
@@ -134,7 +135,7 @@ public static class IdeInstanceRouter
     public static string ListInstances()
     {
         var instances = VsInstanceRegistry.ListRunning();
-        return JsonSerializer.Serialize(new
+        return JsonConvert.SerializeObject(new
         {
             count = instances.Count,
             instances = instances.Select(Describe),
@@ -173,7 +174,7 @@ public static class IdeInstanceRouter
 
             // The write can block on a pipe whose server never reads, so the write and the read share one timeout.
             // On timeout the pipe is disposed, which aborts a stuck write.
-            var exchange = ExchangeAsync(pipe, JsonSerializer.Serialize(new { action, args }));
+            var exchange = ExchangeAsync(pipe, JsonConvert.SerializeObject(new { action, args }));
             var finished = await Task.WhenAny(exchange, Task.Delay(ReplyTimeout, ct));
             if (finished != exchange)
             {
@@ -182,27 +183,27 @@ public static class IdeInstanceRouter
             }
             var line = await exchange;
 
-            using var reply = JsonDocument.Parse(line ?? "{}");
-            var ok = reply.RootElement.TryGetProperty("ok", out var okProp) && okProp.GetBoolean();
+            var reply = JObject.Parse(line ?? "{}");
+            var ok = reply["ok"] is JValue { Type: JTokenType.Boolean } okProp && (bool)okProp;
 
-            return JsonSerializer.Serialize(new
+            return JsonConvert.SerializeObject(new
             {
                 ide = target.Ide,
                 instance_pid = target.Pid,
                 solution_path = target.SolutionPath,
                 ok,
-                result = ok && reply.RootElement.TryGetProperty("result", out var r) ? r.Clone() : (JsonElement?)null,
-                error = !ok && reply.RootElement.TryGetProperty("error", out var e) ? e.GetString() : null,
+                result = ok && reply["result"] is { } r ? r.DeepClone() : null,
+                error = !ok && reply["error"] is JValue { Type: JTokenType.String } e ? (string?)e : null,
             });
         }
-        catch (Exception ex) when (ex is TimeoutException or IOException or JsonException or OperationCanceledException or UnauthorizedAccessException or ObjectDisposedException)
+        catch (Exception ex) when (ex is TimeoutException or IOException or Newtonsoft.Json.JsonException or OperationCanceledException or UnauthorizedAccessException or ObjectDisposedException)
         {
             var reason = ex is UnauthorizedAccessException
                 ? "the instance's pipe refused this client (often a process running at a different elevation)"
                 : ex.Message;
             // A timeout means the process is still there but not answering (busy or hung), not that it is gone.
             var busy = ex is TimeoutException;
-            return JsonSerializer.Serialize(new
+            return JsonConvert.SerializeObject(new
             {
                 ide = target.Ide,
                 instance_pid = target.Pid,
@@ -218,7 +219,7 @@ public static class IdeInstanceRouter
     }
 
     private static string Error(string message, IReadOnlyList<VsInstance> instances) =>
-        JsonSerializer.Serialize(new
+        JsonConvert.SerializeObject(new
         {
             ok = false,
             error = message,

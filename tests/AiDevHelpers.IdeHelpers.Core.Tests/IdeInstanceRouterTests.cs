@@ -1,9 +1,10 @@
 using System;
 using System.IO;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiDevHelpers.IdeHelpers.Core;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.IdeHelpers.Core.Tests;
@@ -39,18 +40,18 @@ public sealed class IdeInstanceRouterTests : IDisposable
     [Fact]
     public void ListInstances_NoManifests_ReportsZero()
     {
-        using var json = JsonDocument.Parse(IdeInstanceRouter.ListInstances());
+        var json = JObject.Parse(IdeInstanceRouter.ListInstances());
 
-        Assert.Equal(0, json.RootElement.GetProperty("count").GetInt32());
+        Assert.Equal(0, (int)json["count"]!);
     }
 
     [Fact]
     public async Task CallAsync_NoRunningInstance_ReturnsNotOk()
     {
-        using var json = JsonDocument.Parse(await IdeInstanceRouter.CallAsync("health", new { }, null, CancellationToken.None));
+        var json = JObject.Parse(await IdeInstanceRouter.CallAsync("health", new { }, null, CancellationToken.None));
 
-        Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Contains("No Visual Studio instance", json.RootElement.GetProperty("error").GetString());
+        Assert.False((bool)json["ok"]!);
+        Assert.Contains("No Visual Studio instance", (string?)json["error"]);
     }
 
     [Fact]
@@ -60,13 +61,13 @@ public sealed class IdeInstanceRouterTests : IDisposable
         var pid = System.Diagnostics.Process.GetCurrentProcess().Id;
         var manifest = new VsInstance(pid, InstanceRegistry.PipeNameFor(pid), @"C:\work\app.sln", DateTime.UtcNow, "VisualStudio", Array.Empty<string>());
         Directory.CreateDirectory(VsInstanceRegistry.Directory);
-        File.WriteAllText(Path.Combine(VsInstanceRegistry.Directory, $"{pid}.json"), JsonSerializer.Serialize(manifest));
+        File.WriteAllText(Path.Combine(VsInstanceRegistry.Directory, $"{pid}.json"), JsonConvert.SerializeObject(manifest));
 
-        using var json = JsonDocument.Parse(await IdeInstanceRouter.CallAsync("health", new { }, null, CancellationToken.None));
+        var json = JObject.Parse(await IdeInstanceRouter.CallAsync("health", new { }, null, CancellationToken.None));
 
-        Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Equal(pid, json.RootElement.GetProperty("instance_pid").GetInt32());
-        Assert.Equal("VisualStudio", json.RootElement.GetProperty("ide").GetString());
+        Assert.False((bool)json["ok"]!);
+        Assert.Equal(pid, (int)json["instance_pid"]!);
+        Assert.Equal("VisualStudio", (string?)json["ide"]);
     }
 
     [Fact]
@@ -79,17 +80,17 @@ public sealed class IdeInstanceRouterTests : IDisposable
         _ = server.WaitForConnectionAsync();
         var manifest = new VsInstance(pid, InstanceRegistry.PipeNameFor(pid), @"C:\work\app.sln", DateTime.UtcNow, "VisualStudio", Array.Empty<string>());
         Directory.CreateDirectory(VsInstanceRegistry.Directory);
-        File.WriteAllText(Path.Combine(VsInstanceRegistry.Directory, $"{pid}.json"), JsonSerializer.Serialize(manifest));
+        File.WriteAllText(Path.Combine(VsInstanceRegistry.Directory, $"{pid}.json"), JsonConvert.SerializeObject(manifest));
 
         var call = IdeInstanceRouter.CallAsync("health", new { }, null, CancellationToken.None);
         var finished = await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(90)));
 
         Assert.Same(call, finished);
-        using var json = JsonDocument.Parse(await call);
-        Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
+        var json = JObject.Parse(await call);
+        Assert.False((bool)json["ok"]!);
         // Either error is correct: the pipe refuses the connect (a race with the test's own server), or the
         // connect succeeds and no reply comes. The point of the test is that the call returns an error.
-        var error = json.RootElement.GetProperty("error").GetString() ?? string.Empty;
+        var error = (string?)json["error"] ?? string.Empty;
         Assert.True(error.Contains("No reply") || error.Contains("Could not reach"), error);
     }
 }

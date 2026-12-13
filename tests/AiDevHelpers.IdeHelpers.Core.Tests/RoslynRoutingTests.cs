@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
+using Newtonsoft.Json;
 using AiDevHelpers.IdeHelpers.Core;
 using Xunit;
 
@@ -39,7 +39,7 @@ public class RoslynRoutingTests
     [Fact]
     public void a_manifest_without_a_framework_is_a_net10_helper()
     {
-        var manifest = JsonSerializer.Deserialize<RoslynHelperManifest>("{\"pid\":4,\"pipeName\":\"AiDevHelpers.Roslyn.4\",\"solutionPath\":\"F:\\\\repo\\\\App.slnx\"}");
+        var manifest = JsonConvert.DeserializeObject<RoslynHelperManifest>("{\"pid\":4,\"pipeName\":\"AiDevHelpers.Roslyn.4\",\"solutionPath\":\"F:\\\\repo\\\\App.slnx\"}");
 
         Assert.Equal("net10", manifest!.Framework);
     }
@@ -119,7 +119,7 @@ public class RoslynRoutingTests
         Directory.CreateDirectory(folder);
         var deadPid = 2_000_000_000;
         var deadPath = Path.Combine(folder, deadPid + ".json");
-        File.WriteAllText(deadPath, JsonSerializer.Serialize(new RoslynHelperManifest(deadPid, "AiDevHelpers.Roslyn.x", @"F:\repo\App.slnx", "net10")));
+        File.WriteAllText(deadPath, JsonConvert.SerializeObject(new RoslynHelperManifest(deadPid, "AiDevHelpers.Roslyn.x", @"F:\repo\App.slnx", "net10")));
 
         var previous = Environment.GetEnvironmentVariable("ProgramData");
         Environment.SetEnvironmentVariable("ProgramData", programData);

@@ -1,10 +1,11 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AiDevHelpers.IdeHelpers.Core;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace AiDevHelpers.IdeHelpers.Core.Tests;
@@ -111,9 +112,9 @@ public sealed class RepoConfigTests : IDisposable
 
         RepoConfig.SetPreferredIde(Solution, "VisualStudio");
 
-        using var json = JsonDocument.Parse(File.ReadAllText(path));
-        Assert.Equal("Build", json.RootElement.GetProperty("outputChannels").GetProperty("build").GetString());
-        Assert.Equal("VisualStudio", json.RootElement.GetProperty("preferredIde").GetString());
+        var json = JObject.Parse(File.ReadAllText(path));
+        Assert.Equal("Build", (string?)json["outputChannels"]!["build"]);
+        Assert.Equal("VisualStudio", (string?)json["preferredIde"]);
     }
 
     [Fact]
@@ -178,19 +179,19 @@ public sealed class PreferredIdeRoutingTests : IDisposable
     {
         var manifest = new VsInstance(pid, InstanceRegistry.PipeNameFor(pid), _solution, DateTime.UtcNow, ide, Array.Empty<string>());
         Directory.CreateDirectory(VsInstanceRegistry.Directory);
-        File.WriteAllText(Path.Combine(VsInstanceRegistry.Directory, $"{pid}.json"), JsonSerializer.Serialize(manifest));
+        File.WriteAllText(Path.Combine(VsInstanceRegistry.Directory, $"{pid}.json"), JsonConvert.SerializeObject(manifest));
     }
 
-    private async Task<JsonDocument> CallHealth(string? ide = null, int? instancePid = null) =>
-        JsonDocument.Parse(await IdeInstanceRouter.CallAsync("health", new { }, _solution, CancellationToken.None, ide, instancePid));
+    private async Task<JObject> CallHealth(string? ide = null, int? instancePid = null) =>
+        JObject.Parse(await IdeInstanceRouter.CallAsync("health", new { }, _solution, CancellationToken.None, ide, instancePid));
 
     [Fact]
     public async Task Ambiguous_NoPreference_ReturnsTheErrorWithBothInstances()
     {
-        using var json = await CallHealth();
+        var json = await CallHealth();
 
-        Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Contains("Several instances", json.RootElement.GetProperty("error").GetString());
+        Assert.False((bool)json["ok"]!);
+        Assert.Contains("Several instances", (string?)json["error"]);
     }
 
     [Fact]
@@ -198,9 +199,9 @@ public sealed class PreferredIdeRoutingTests : IDisposable
     {
         RepoConfig.SetPreferredIde(_solution, "VsCode");
 
-        using var json = await CallHealth();
+        var json = await CallHealth();
 
-        Assert.Equal("VsCode", json.RootElement.GetProperty("ide").GetString());
+        Assert.Equal("VsCode", (string?)json["ide"]);
     }
 
     [Fact]
@@ -208,9 +209,9 @@ public sealed class PreferredIdeRoutingTests : IDisposable
     {
         RepoConfig.SetPreferredIde(_solution, "VsCode");
 
-        using var json = await CallHealth(ide: "VisualStudio");
+        var json = await CallHealth(ide: "VisualStudio");
 
-        Assert.Equal("VisualStudio", json.RootElement.GetProperty("ide").GetString());
+        Assert.Equal("VisualStudio", (string?)json["ide"]);
     }
 
     [Fact]
@@ -218,9 +219,9 @@ public sealed class PreferredIdeRoutingTests : IDisposable
     {
         RepoConfig.SetPreferredIde(_solution, "VsCode");
 
-        using var json = await CallHealth(instancePid: System.Diagnostics.Process.GetCurrentProcess().Id);
+        var json = await CallHealth(instancePid: System.Diagnostics.Process.GetCurrentProcess().Id);
 
-        Assert.Equal("VisualStudio", json.RootElement.GetProperty("ide").GetString());
+        Assert.Equal("VisualStudio", (string?)json["ide"]);
     }
 
     [Fact]
@@ -232,8 +233,8 @@ public sealed class PreferredIdeRoutingTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "{ \"preferredIde\": \"Unknown\" }");
 
-        using var json = await CallHealth();
+        var json = await CallHealth();
 
-        Assert.Contains("Several instances", json.RootElement.GetProperty("error").GetString());
+        Assert.Contains("Several instances", (string?)json["error"]);
     }
 }

@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
@@ -11,8 +11,6 @@ namespace AiDevHelpers.IdeHelpers.Core;
 /// </summary>
 public static class InstanceRegistry
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-
     /// <summary>The folder that holds one manifest per running instance: %ProgramData%\AiDevHelpers\vs-instances.</summary>
     public static string Directory =>
         Path.Combine(Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "vs-instances");
@@ -34,7 +32,7 @@ public static class InstanceRegistry
 
         var path = ManifestPath(pid);
         var tempPath = path + ".tmp";
-        File.WriteAllText(tempPath, JsonSerializer.Serialize(record, JsonOptions));
+        File.WriteAllText(tempPath, JsonConvert.SerializeObject(record, Formatting.Indented));
 #if NETFRAMEWORK
         if (File.Exists(path))
         {

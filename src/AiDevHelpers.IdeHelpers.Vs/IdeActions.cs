@@ -4,8 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
 using System.Runtime.InteropServices;
 
 using EnvDTE;
@@ -29,7 +29,7 @@ public sealed class IdeActions(DTE2 dte)
     /// <summary>True (default) answers the IDE's dialogs with its defaults during each action. Set by the MCP server's "configure" action.</summary>
     public bool AutoDismissDialogs { get; set; } = true;
 
-    public object Invoke(string action, JsonElement args)
+    public object Invoke(string action, JToken args)
     {
         // Callers switch to the UI thread first (BridgePackage); this asserts it at runtime.
         Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
@@ -88,7 +88,7 @@ public sealed class IdeActions(DTE2 dte)
         File.WriteAllText(path, normalized, new UTF8Encoding(encoderShouldEmitUTF8Identifier: hasBom));
     }
 
-    private object InvokeOnUiThread(string action, JsonElement args) => (action switch
+    private object InvokeOnUiThread(string action, JToken args) => (action switch
     {
         "status" => new { solution_path = NullIfEmpty(dte.Solution?.FullName ?? "") },
         "setStartupProject" => SetStartupProject(RequireString(args, "project")),
@@ -203,7 +203,7 @@ public sealed class IdeActions(DTE2 dte)
             RequireString(args, "file"),
             RequireInt(args, "line"),
             OptionalString(args, "modifiers"),
-            args.ValueKind == JsonValueKind.Object && args.TryGetProperty("baseList", out _) ? StringList(args, "baseList").ToList() : null,
+            ArgumentParsers.Property(args, "baseList") is not null ? StringList(args, "baseList").ToList() : null,
             StringList(args, "attributesAdd").ToList(),
             StringList(args, "attributesRemove").ToList(),
             OptionalString(args, "typeParameters"),
@@ -695,12 +695,10 @@ public sealed class IdeActions(DTE2 dte)
 
         // Visual Studio leaves the option out of settings.json until it is set, and an unset option is off.
         var value = false;
-        using (var doc = JsonDocument.Parse(StripComments(File.ReadAllText(settingsPath))))
+        var doc = JObject.Parse(StripComments(File.ReadAllText(settingsPath)));
+        if (doc["test.hotReload"] is JValue { Type: JTokenType.Boolean } prop)
         {
-            if (doc.RootElement.TryGetProperty("test.hotReload", out var prop) && (prop.ValueKind == JsonValueKind.True || prop.ValueKind == JsonValueKind.False))
-            {
-                value = prop.GetBoolean();
-            }
+            value = (bool)prop;
         }
 
         return new { ide = "VisualStudio", enabled = value, setting = "test.hotReload", settingsPath };
@@ -730,15 +728,14 @@ public sealed class IdeActions(DTE2 dte)
                 continue;
             }
 
-            using var doc = JsonDocument.Parse(File.ReadAllText(state));
-            var root = doc.RootElement;
-            if (!root.TryGetProperty("installationPath", out var ip) || !string.Equals(ip.GetString()?.TrimEnd('\\'), install.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            var root = JObject.Parse(File.ReadAllText(state));
+            if (!root.TryGetValue("installationPath", out var ip) || !string.Equals(((string?)ip)?.TrimEnd('\\'), install.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
             // Some state.json files leave instanceId empty. The folder name is the instance id.
-            var instanceId = root.TryGetProperty("instanceId", out var id) ? id.GetString() : null;
+            var instanceId = (string?)root["instanceId"];
             if (string.IsNullOrEmpty(instanceId))
             {
                 instanceId = Path.GetFileName(dir);
@@ -756,7 +753,7 @@ public sealed class IdeActions(DTE2 dte)
         return null;
     }
 
-    // settings.json starts with a /* */ comment, which System.Text.Json does not accept by default.
+    // settings.json starts with a /* */ comment. Newtonsoft accepts comments, but the strip keeps the parse independent of that setting.
     private static string StripComments(string text)
     {
         var start = text.IndexOf("/*", StringComparison.Ordinal);
@@ -1497,21 +1494,21 @@ public sealed class IdeActions(DTE2 dte)
     // Counts matches per file without writing. Applied: writes the replacement to each file that has matches, except files open
     // with unsaved changes, which are reported as skipped. Per-file write errors are reported in failed, not thrown.
     // One file, through FileEditEngine (backup, BOM, atomic write). Without confirm it only plans.
-    private object ReplaceInFile(JsonElement args)
+    private object ReplaceInFile(JToken args)
     {
         var file = RequireString(args, "file");
-        if (!args.TryGetProperty("edits", out var editsJson) || editsJson.ValueKind != JsonValueKind.Array || editsJson.GetArrayLength() == 0)
+        if (ArgumentParsers.Property(args, "edits") is not JArray editsJson || editsJson.Count == 0)
         {
             throw new ArgumentException(Strings.Get("FileEditMissingEdits"));
         }
 
         var edits = new List<FileEditEngine.Edit>();
-        foreach (var edit in editsJson.EnumerateArray())
+        foreach (var edit in editsJson.Children())
         {
-            var occurrence = edit.TryGetProperty("occurrence", out var o) && o.ValueKind == JsonValueKind.Number ? o.GetInt32() : 0;
+            var occurrence = ArgumentParsers.OptionalInt(edit, "occurrence") ?? 0;
             edits.Add(new FileEditEngine.Edit(
-                edit.GetProperty("oldText").GetString() ?? string.Empty,
-                edit.GetProperty("newText").GetString() ?? string.Empty,
+                (string?)edit["oldText"] ?? string.Empty,
+                (string?)edit["newText"] ?? string.Empty,
                 occurrence));
         }
 
@@ -1686,7 +1683,7 @@ public sealed class IdeActions(DTE2 dte)
 
     // Applies a list of range edits inside one undo group, so the IDE undoes them as one step. Each edit's result is reported;
     // a failed edit does not stop the others, and the group always closes.
-    private object UndoGroup(string name, JsonElement args, bool confirm)
+    private object UndoGroup(string name, JToken args, bool confirm)
     {
         var edits = ParseEdits(args);
         if (!confirm)
@@ -1987,15 +1984,15 @@ public sealed class IdeActions(DTE2 dte)
     }
 
     // Labels of the info bar buttons: the actions argument is an array of { "label": "..." } objects.
-    private static IReadOnlyList<string> InfoBarLabels(JsonElement args)
+    private static IReadOnlyList<string> InfoBarLabels(JToken args)
     {
         var labels = new List<string>();
-        if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty("actions", out var array) || array.ValueKind != JsonValueKind.Array)
+        if (ArgumentParsers.Property(args, "actions") is not JArray array)
         {
             return labels;
         }
 
-        foreach (var action in array.EnumerateArray())
+        foreach (var action in array.Children())
         {
             labels.Add(RequireString(action, "label"));
         }
@@ -2003,17 +2000,17 @@ public sealed class IdeActions(DTE2 dte)
         return labels;
     }
 
-    private static IReadOnlyList<string> RequireStringArray(JsonElement args, string name)
+    private static IReadOnlyList<string> RequireStringArray(JToken args, string name)
     {
-        if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty(name, out var array) || array.ValueKind != JsonValueKind.Array)
+        if (ArgumentParsers.Property(args, name) is not JArray array)
         {
             throw new ArgumentException(Strings.Format("MissingStringArgument", name));
         }
 
         var values = new List<string>();
-        foreach (var element in array.EnumerateArray())
+        foreach (var element in array.Children())
         {
-            values.Add(element.GetString() ?? throw new ArgumentException(Strings.Format("MissingStringArgument", name)));
+            values.Add((string?)element ?? throw new ArgumentException(Strings.Format("MissingStringArgument", name)));
         }
 
         return values;
