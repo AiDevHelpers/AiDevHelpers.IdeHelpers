@@ -26,6 +26,36 @@ public sealed class RepoConfigTests : IDisposable
     }
 
     private string Solution => Path.Combine(_root, "App.sln");
+    [Fact]
+    public void SetPreferredIde_WritesToTheAiDevHelpersFolder()
+    {
+        RepoConfig.SetPreferredIde(Solution, "VsCode");
+
+        Assert.True(File.Exists(Path.Combine(_root, ".aidevhelpers", "settings.json")));
+        Assert.False(File.Exists(Path.Combine(_root, ".claude", "aidevhelpers.json")));
+    }
+
+    [Fact]
+    public void PreferredIde_ReadsTheOldClaudeFileWhenTheNewOneIsMissing()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, ".claude"));
+        File.WriteAllText(Path.Combine(_root, ".claude", "aidevhelpers.json"), """{"preferredIde":"VsCode"}""");
+
+        Assert.Equal("VsCode", RepoConfig.PreferredIde(Solution));
+    }
+
+    [Fact]
+    public void SetPreferredIde_KeepsTheValuesOfTheOldClaudeFile()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, ".claude"));
+        File.WriteAllText(Path.Combine(_root, ".claude", "aidevhelpers.json"), """{"eventFilter":{"waitSeconds":30}}""");
+
+        RepoConfig.SetPreferredIde(Solution, "VisualStudio");
+
+        var (settings, _) = RepoConfig.ReadEventFilter(Solution);
+        Assert.Equal(30, settings.WaitSeconds);
+    }
+
 
     [Fact]
     public void PreferredIde_NoFile_ReturnsNull()
@@ -100,7 +130,7 @@ public sealed class RepoConfigTests : IDisposable
         RepoConfig.SetPreferredIde(Solution, "VsCode");
 
         Assert.Equal("VsCode", RepoConfig.PreferredIde(Solution));
-        Assert.True(File.Exists(Path.Combine(_root, ".claude", "aidevhelpers.json")));
+        Assert.True(File.Exists(Path.Combine(_root, ".aidevhelpers", "settings.json")));
     }
 
     [Fact]
