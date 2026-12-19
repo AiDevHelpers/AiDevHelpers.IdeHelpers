@@ -115,4 +115,15 @@ public sealed class IdeInstanceRouterTests : IDisposable
 
         Assert.Null(json["caller"]);
     }
+
+    [Fact]
+    public void Write_PutsTheLatestCallerOnTheRegistryRecord()
+    {
+        InstanceRegistry.Write(4242, @"C:\s.sln", new ChatCaller("chat-a", "A", null, null, DateTime.UtcNow));
+        InstanceRegistry.Write(4242, @"C:\s.sln", new ChatCaller("chat-b", "B", @"F:\wt\b", "feat/b", DateTime.UtcNow));
+
+        var record = JObject.Parse(File.ReadAllText(Path.Combine(InstanceRegistry.Directory, "4242.json")));
+
+        Assert.Equal("chat-b", (string?)record["Caller"]!["Id"]);
+    }
 }

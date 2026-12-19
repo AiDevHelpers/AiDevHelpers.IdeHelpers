@@ -12,7 +12,18 @@ using Newtonsoft.Json.Linq;
 namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>The chat that made a call: its id (stable for one MCP session), title, worktree and git branch. Null when unknown.</summary>
-public sealed record ChatCaller(string Id, string? Title, string? Worktree, string? Branch);
+public sealed record ChatCaller(string Id, string? Title, string? Worktree, string? Branch, DateTime? SeenUtc = null);
+
+/// <summary>Keeps a caller only while it is recent: a chat that has not called for 60 seconds is no longer shown.</summary>
+public static class CallerRecency
+{
+    /// <summary>How long a caller stays after its last call.</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromSeconds(60);
+
+    /// <summary>The caller when it was seen within <see cref="Window"/> of <paramref name="nowUtc"/>; otherwise null.</summary>
+    public static ChatCaller? Current(ChatCaller? caller, DateTime nowUtc) =>
+        caller?.SeenUtc is { } seen && nowUtc - seen <= Window ? caller : null;
+}
 
 /// <summary>
 /// Routes a common IDE action to the right running IDE instance and reports which instance answered.
@@ -256,6 +267,7 @@ public static class IdeInstanceRouter
         updated_utc = i.UpdatedUtc,
         git_branch = GitWorktree.BranchFor(i.SolutionPath ?? string.Empty),
         git_worktree = GitWorktree.RootFor(i.SolutionPath ?? string.Empty),
+        caller = CallerRecency.Current(i.Caller, DateTime.UtcNow) is { } c ? (object)new { id = c.Id, title = c.Title, worktree = c.Worktree, branch = c.Branch } : null,
     };
 
 }
