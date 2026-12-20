@@ -1,31 +1,31 @@
-using System.Text.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.IdeHelpers.Engines;
 
 /// <summary>Reads the JSON arguments of a bridge request: required and optional values, and the arrays each action takes. Shared by the Visual Studio bridge and the Roslyn helper.</summary>
 internal static class ArgumentParsers
 {
-    internal static string? OptionalString(JsonElement args, string name) =>
-        args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
+    /// <summary>The named property of a JSON object, or null when the token is not an object or has no such property.</summary>
+    internal static JToken? Property(JToken? args, string name) =>
+        args is JObject obj && obj.TryGetValue(name, out var value) ? value : null;
+
+    internal static string? OptionalString(JToken args, string name) =>
+        Property(args, name) is { Type: JTokenType.String } value ? (string?)value : null;
 
     // Reads an optional boolean argument. Returns null when absent or not a boolean, so callers choose the default.
-    internal static bool? OptionalBool(JsonElement args, string name) =>
-        args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False)
-            ? value.GetBoolean()
-            : null;
+    internal static bool? OptionalBool(JToken args, string name) =>
+        Property(args, name) is { Type: JTokenType.Boolean } value ? (bool?)value : null;
 
 
-    internal static List<(string File, int StartLine, int StartColumn, int EndLine, int EndColumn, string NewText)> ParseEdits(JsonElement args)
+    internal static List<(string File, int StartLine, int StartColumn, int EndLine, int EndColumn, string NewText)> ParseEdits(JToken args)
     {
-        if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty("edits", out var array) || array.ValueKind != JsonValueKind.Array)
+        if (Property(args, "edits") is not { Type: JTokenType.Array } array)
         {
             throw new ArgumentException(Strings.Format("MissingStringArgument", "edits"));
         }
 
         var edits = new List<(string, int, int, int, int, string)>();
-        foreach (var e in array.EnumerateArray())
+        foreach (var e in array.Children())
         {
             edits.Add((RequireString(e, "file"), RequireInt(e, "startLine"), RequireInt(e, "startColumn"), RequireInt(e, "endLine"), RequireInt(e, "endColumn"), RequireString(e, "newText")));
         }
@@ -34,12 +34,12 @@ internal static class ArgumentParsers
     }
 
     // The items array of removeUnused: each {file, line, kind} where kind is "member" (the default) or "type".
-    internal static List<(string File, int Line, string Kind)> ParseUnusedItems(JsonElement args)
+    internal static List<(string File, int Line, string Kind)> ParseUnusedItems(JToken args)
     {
         var items = new List<(string File, int Line, string Kind)>();
-        if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("items", out var array) && array.ValueKind == JsonValueKind.Array)
+        if (Property(args, "items") is { Type: JTokenType.Array } array)
         {
-            foreach (var e in array.EnumerateArray())
+            foreach (var e in array.Children())
             {
                 items.Add((RequireString(e, "file"), RequireInt(e, "line"), OptionalString(e, "kind") ?? "member"));
             }
@@ -50,12 +50,12 @@ internal static class ArgumentParsers
 
     // The parameters array of changeSignature, in the new order: each item is a declaration, the old index it keeps (absent for a new
     // parameter) and the argument existing calls get for a new parameter.
-    internal static List<NewParameter> ParseNewParameters(JsonElement args)
+    internal static List<NewParameter> ParseNewParameters(JToken args)
     {
         var parameters = new List<NewParameter>();
-        if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("parameters", out var array) && array.ValueKind == JsonValueKind.Array)
+        if (Property(args, "parameters") is { Type: JTokenType.Array } array)
         {
-            foreach (var e in array.EnumerateArray())
+            foreach (var e in array.Children())
             {
                 parameters.Add(new NewParameter(RequireString(e, "declaration"), OptionalInt(e, "fromOld"), OptionalString(e, "valueForCallers")));
             }
@@ -65,12 +65,12 @@ internal static class ArgumentParsers
     }
 
     // The optional callerEdits array of editMethod: each item names a reference (file, line, column) and its replacement text.
-    internal static List<CallerEdit> ParseCallerEdits(JsonElement args)
+    internal static List<CallerEdit> ParseCallerEdits(JToken args)
     {
         var edits = new List<CallerEdit>();
-        if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("callerEdits", out var array) && array.ValueKind == JsonValueKind.Array)
+        if (Property(args, "callerEdits") is { Type: JTokenType.Array } array)
         {
-            foreach (var e in array.EnumerateArray())
+            foreach (var e in array.Children())
             {
                 edits.Add(new CallerEdit(RequireString(e, "file"), RequireInt(e, "line"), RequireInt(e, "column"), RequireString(e, "newText")));
             }
@@ -80,12 +80,12 @@ internal static class ArgumentParsers
     }
 
     // The members array: each item names a field or property, its type, privacy and backing.
-    internal static List<MemberSpec> ParseMemberSpecs(JsonElement args)
+    internal static List<MemberSpec> ParseMemberSpecs(JToken args)
     {
         var specs = new List<MemberSpec>();
-        if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("members", out var array) && array.ValueKind == JsonValueKind.Array)
+        if (Property(args, "members") is { Type: JTokenType.Array } array)
         {
-            foreach (var e in array.EnumerateArray())
+            foreach (var e in array.Children())
             {
                 var declaration = OptionalString(e, "declaration");
                 var spec = new MemberSpec
@@ -109,7 +109,7 @@ internal static class ArgumentParsers
     }
 
     // The editMember arguments: only the fields that are present change.
-    internal static MemberEdit ParseMemberEdit(JsonElement args)
+    internal static MemberEdit ParseMemberEdit(JToken args)
     {
         var edit = new MemberEdit
         {
@@ -127,18 +127,18 @@ internal static class ArgumentParsers
         return edit;
     }
 
-    internal static IEnumerable<string> StringList(JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var array) && array.ValueKind == JsonValueKind.Array
-            ? array.EnumerateArray().Select(v => v.GetString() ?? "").Where(s => s.Length > 0).ToList()
+    internal static IEnumerable<string> StringList(JToken element, string name) =>
+        Property(element, name) is { Type: JTokenType.Array } array
+            ? array.Children().Select(v => (string?)v ?? "").Where(s => s.Length > 0).ToList()
             : new List<string>();
 
     // The optional newSummary and docs of editMethod: docs is an array of {tag, name, text} for param, typeparam and returns tags.
-    internal static DocUpdates ParseDocUpdates(JsonElement args)
+    internal static DocUpdates ParseDocUpdates(JToken args)
     {
         var updates = new DocUpdates { NewSummary = OptionalString(args, "newSummary") };
-        if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("docs", out var array) && array.ValueKind == JsonValueKind.Array)
+        if (Property(args, "docs") is { Type: JTokenType.Array } array)
         {
-            foreach (var e in array.EnumerateArray())
+            foreach (var e in array.Children())
             {
                 updates.Items.Add(new DocItem(RequireString(e, "tag"), OptionalString(e, "name"), RequireString(e, "text")));
             }
@@ -148,28 +148,26 @@ internal static class ArgumentParsers
     }
 
 
-    internal static int? OptionalInt(JsonElement args, string name) =>
-        args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number
-            ? value.GetInt32()
-            : null;
+    internal static int? OptionalInt(JToken args, string name) =>
+        Property(args, name) is { Type: JTokenType.Integer } value ? (int?)value : null;
 
-    internal static int RequireInt(JsonElement args, string name)
+    internal static int RequireInt(JToken args, string name)
     {
-        if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number)
+        if (Property(args, name) is not { Type: JTokenType.Integer } value)
         {
             throw new ArgumentException(Strings.Format("MissingIntegerArgument", name));
         }
 
-        return value.GetInt32();
+        return (int)value;
     }
 
-    internal static string RequireString(JsonElement args, string name)
+    internal static string RequireString(JToken args, string name)
     {
-        if (args.ValueKind != JsonValueKind.Object || !args.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+        if (Property(args, name) is not { Type: JTokenType.String } value)
         {
             throw new ArgumentException(Strings.Format("MissingStringArgument", name));
         }
 
-        return value.GetString()!;
+        return (string)value!;
     }
 }

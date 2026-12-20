@@ -2,8 +2,7 @@ using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
@@ -14,8 +13,6 @@ namespace AiDevHelpers.IdeHelpers.Core;
 /// </summary>
 public static class VsInstanceRegistry
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
-
     /// <summary>The folder that holds one manifest per running instance: %ProgramData%\AiDevHelpers\vs-instances.</summary>
     public static string Directory =>
         Path.Combine(Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "vs-instances");
@@ -73,7 +70,7 @@ public static class VsInstanceRegistry
     {
         try
         {
-            return JsonSerializer.Deserialize<VsInstance>(json, JsonOptions);
+            return JsonConvert.DeserializeObject<VsInstance>(json);
         }
         catch (JsonException)
         {
@@ -117,9 +114,9 @@ public static class VsInstanceRegistry
 /// <c>LogRoots</c> lists the exthost folders a VS Code window reports; empty for Visual Studio.
 /// </summary>
 public sealed record VsInstance(
-    [property: JsonRequired] int Pid,
-    [property: JsonRequired] string PipeName,
-    [property: JsonRequired] string? SolutionPath,
-    [property: JsonRequired] DateTime UpdatedUtc,
-    [property: JsonRequired] string Ide,
-    [property: JsonRequired] IReadOnlyList<string> LogRoots);
+    [property: JsonProperty(Required = Required.Always)] int Pid,
+    [property: JsonProperty(Required = Required.Always)] string PipeName,
+    [property: JsonProperty(Required = Required.AllowNull)] string? SolutionPath,
+    [property: JsonProperty(Required = Required.Always)] DateTime UpdatedUtc,
+    [property: JsonProperty(Required = Required.Always)] string Ide,
+    [property: JsonProperty(Required = Required.Always)] IReadOnlyList<string> LogRoots);
