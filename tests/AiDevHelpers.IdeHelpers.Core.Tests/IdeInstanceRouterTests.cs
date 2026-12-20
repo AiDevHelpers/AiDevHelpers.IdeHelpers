@@ -93,4 +93,37 @@ public sealed class IdeInstanceRouterTests : IDisposable
         var error = (string?)json["error"] ?? string.Empty;
         Assert.True(error.Contains("No reply") || error.Contains("Could not reach"), error);
     }
+
+    [Fact]
+    public void BuildRequestLine_WithCaller_CarriesTheFourCallerFields()
+    {
+        var caller = new ChatCaller("chat-1", "Fix tray", @"F:\wt\a", "feat/a");
+
+        var json = JObject.Parse(IdeInstanceRouter.BuildRequestLine("health", new { }, caller));
+
+        Assert.Equal("health", (string?)json["action"]);
+        Assert.Equal("chat-1", (string?)json["caller"]!["id"]);
+        Assert.Equal("Fix tray", (string?)json["caller"]!["title"]);
+        Assert.Equal(@"F:\wt\a", (string?)json["caller"]!["worktree"]);
+        Assert.Equal("feat/a", (string?)json["caller"]!["branch"]);
+    }
+
+    [Fact]
+    public void BuildRequestLine_WithoutCaller_OmitsTheCallerKey()
+    {
+        var json = JObject.Parse(IdeInstanceRouter.BuildRequestLine("health", new { }, null));
+
+        Assert.Null(json["caller"]);
+    }
+
+    [Fact]
+    public void Write_PutsTheLatestCallerOnTheRegistryRecord()
+    {
+        InstanceRegistry.Write(4242, @"C:\s.sln", new ChatCaller("chat-a", "A", null, null, DateTime.UtcNow));
+        InstanceRegistry.Write(4242, @"C:\s.sln", new ChatCaller("chat-b", "B", @"F:\wt\b", "feat/b", DateTime.UtcNow));
+
+        var record = JObject.Parse(File.ReadAllText(Path.Combine(InstanceRegistry.Directory, "4242.json")));
+
+        Assert.Equal("chat-b", (string?)record["Caller"]!["Id"]);
+    }
 }

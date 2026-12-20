@@ -119,4 +119,5 @@ public sealed record VsInstance(
     [property: JsonProperty(Required = Required.AllowNull)] string? SolutionPath,
     [property: JsonProperty(Required = Required.Always)] DateTime UpdatedUtc,
     [property: JsonProperty(Required = Required.Always)] string Ide,
-    [property: JsonProperty(Required = Required.Always)] IReadOnlyList<string> LogRoots);
+    [property: JsonProperty(Required = Required.Always)] IReadOnlyList<string> LogRoots,
+    [property: JsonProperty(Required = Required.Default)] ChatCaller? Caller = null);
