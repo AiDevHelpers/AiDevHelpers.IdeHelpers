@@ -13,6 +13,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.VisualStudio.SDK" Version="18.12.1606" />
+    <!-- Compile-time only: the running Visual Studio loads its own NuGet. -->
+    <PackageReference Include="NuGet.VisualStudio" Version="17.14.0" ExcludeAssets="runtime" />
+    <!-- NuGet.VisualStudio brings the VS 17 ComponentModelHost, whose types VS 18 moved to Shell.Framework (CS0433). -->
+    <PackageReference Include="Microsoft.VisualStudio.ComponentModelHost" Version="17.10.191" ExcludeAssets="all" PrivateAssets="all" />
     <!-- Pins the patched System.Text.Json over the vulnerable 10.0.10 the VS SDK pulls in (NU1903). Same pin as src/Directory.Packages.props. -->
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
