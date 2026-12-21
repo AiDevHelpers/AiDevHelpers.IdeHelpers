@@ -36,6 +36,7 @@ public sealed class IdeActions(DTE2 dte)
     public Task<object>? TryInvokeAsync(string action, JToken args) => action switch
     {
         "packageUpdate" => new PackageActions(dte).UpdateAsync(args),
+        "extensionInstall" => new ExtensionActions().InstallAsync(args),
         _ => null,
     };
 

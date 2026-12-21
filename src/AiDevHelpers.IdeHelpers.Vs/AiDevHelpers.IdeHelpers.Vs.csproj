@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AiDevHelpers.IdeHelpers.Engines\AiDevHelpers.IdeHelpers.Engines.csproj" SetTargetFramework="TargetFramework=net48" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
   </ItemGroup>
 
   <ItemGroup>
