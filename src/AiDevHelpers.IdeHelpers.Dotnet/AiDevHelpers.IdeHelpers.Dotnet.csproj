@@ -8,6 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AiDevHelpers.IdeHelpers.Common/AiDevHelpers.IdeHelpers.Common.csproj" />
-    <ProjectReference Include="../../external/ProcessHelpers/src/AiDevHelpers.ProcessHelpers/AiDevHelpers.ProcessHelpers.csproj" />
+    <ProjectReference Include="../../../ProcessHelpers/src/AiDevHelpers.ProcessHelpers/AiDevHelpers.ProcessHelpers.csproj" />
   </ItemGroup>
 </Project>
