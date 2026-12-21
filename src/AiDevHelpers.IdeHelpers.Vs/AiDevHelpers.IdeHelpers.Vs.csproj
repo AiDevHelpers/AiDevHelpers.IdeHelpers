@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.VisualStudio.SDK" Version="18.12.1606" />
+    <!-- Pins the patched System.Text.Json over the vulnerable 10.0.10 the VS SDK pulls in (NU1903). Same pin as src/Directory.Packages.props. -->
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
