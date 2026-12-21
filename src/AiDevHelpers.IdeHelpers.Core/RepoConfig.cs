@@ -18,14 +18,25 @@ public static class RepoConfig
     private const string PreferredIdeKey = "preferredIde";
     private const string EventFilterKey = "eventFilter";
 
-    /// <summary>The config path for a solution: <c>&lt;solution folder&gt;\.claude\aidevhelpers.json</c>.</summary>
-    public static string PathFor(string solutionPath) =>
+    /// <summary>The old location, read only until the new file exists: <c>&lt;solution folder&gt;\.claude\aidevhelpers.json</c>.</summary>
+    private static string LegacyPathFor(string solutionPath) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(solutionPath)) ?? string.Empty, ".claude", "aidevhelpers.json");
+
+    /// <summary>The config path for a solution: <c>&lt;solution folder&gt;\.aidevhelpers\settings.json</c>.</summary>
+    public static string PathFor(string solutionPath) =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(solutionPath)) ?? string.Empty, ".aidevhelpers", "settings.json");
+
+    // The file to read: the new one, or the old one until the new one exists.
+    private static string ReadPathFor(string solutionPath)
+    {
+        var path = PathFor(solutionPath);
+        return File.Exists(path) ? path : LegacyPathFor(solutionPath);
+    }
 
     /// <summary>The stored preferred IDE ("VisualStudio" or "VsCode"), or null when none is stored.</summary>
     public static string? PreferredIde(string solutionPath)
     {
-        var path = PathFor(solutionPath);
+        var path = ReadPathFor(solutionPath);
         if (!File.Exists(path))
         {
             return null;
@@ -51,7 +62,7 @@ public static class RepoConfig
         }
 
         var path = PathFor(solutionPath);
-        var root = ReadObject(path);
+        var root = ReadObject(ReadPathFor(solutionPath));
         root[PreferredIdeKey] = ide;
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -65,7 +76,7 @@ public static class RepoConfig
     public static (EventFilterSettings Settings, IReadOnlyList<string> Warnings) ReadEventFilter(string solutionPath)
     {
         var defaults = new EventFilterSettings();
-        var path = PathFor(solutionPath);
+        var path = ReadPathFor(solutionPath);
         if (!File.Exists(path))
         {
             return (defaults, []);
