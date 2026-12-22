@@ -29,6 +29,17 @@ public sealed class IdeActions(DTE2 dte)
     /// <summary>True (default) answers the IDE's dialogs with its defaults during each action. Set by the MCP server's "configure" action.</summary>
     public bool AutoDismissDialogs { get; set; } = true;
 
+    /// <summary>
+    /// The actions that must not block the UI thread. Returns null for every other action, which the caller then runs through
+    /// <see cref="Invoke" /> on the UI thread.
+    /// </summary>
+    public Task<object>? TryInvokeAsync(string action, JToken args) => action switch
+    {
+        "packageUpdate" => new PackageActions(dte).UpdateAsync(args),
+        "extensionInstall" => new ExtensionActions().InstallAsync(args),
+        _ => null,
+    };
+
     public object Invoke(string action, JToken args)
     {
         // Callers switch to the UI thread first (BridgePackage); this asserts it at runtime.
