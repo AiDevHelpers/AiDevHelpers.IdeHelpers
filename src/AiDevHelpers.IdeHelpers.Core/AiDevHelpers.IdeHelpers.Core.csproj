@@ -8,6 +8,9 @@
     <AssemblyName>AiDevHelpers.IdeHelpers.Core</AssemblyName>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="AiDevHelpers.IdeHelpers.Vs.Tests" />
+  </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <PackageReference Include="System.Text.Json" Version="10.0.10" />
     <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" />
