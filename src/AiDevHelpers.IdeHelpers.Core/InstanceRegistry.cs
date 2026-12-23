@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
@@ -11,8 +11,6 @@ namespace AiDevHelpers.IdeHelpers.Core;
 /// </summary>
 public static class InstanceRegistry
 {
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-
     /// <summary>The folder that holds one manifest per running instance: %ProgramData%\AiDevHelpers\vs-instances.</summary>
     public static string Directory =>
         Path.Combine(Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData", "AiDevHelpers", "vs-instances");
@@ -27,14 +25,14 @@ public static class InstanceRegistry
     public static string VsCodeEventPipeNameFor(int pid) => $"AiDevHelpers.VsCode.{pid}.events";
 
     /// <summary>Writes this instance's manifest, atomically, with its open solution path.</summary>
-    public static void Write(int pid, string? solutionPath)
+    public static void Write(int pid, string? solutionPath, ChatCaller? caller = null)
     {
-        var record = new VsInstance(pid, PipeNameFor(pid), solutionPath, DateTime.UtcNow, "VisualStudio", Array.Empty<string>());
+        var record = new VsInstance(pid, PipeNameFor(pid), solutionPath, DateTime.UtcNow, "VisualStudio", Array.Empty<string>(), caller);
         System.IO.Directory.CreateDirectory(Directory);
 
         var path = ManifestPath(pid);
         var tempPath = path + ".tmp";
-        File.WriteAllText(tempPath, JsonSerializer.Serialize(record, JsonOptions));
+        File.WriteAllText(tempPath, JsonConvert.SerializeObject(record, Formatting.Indented));
 #if NETFRAMEWORK
         if (File.Exists(path))
         {

@@ -34,6 +34,7 @@ public sealed class StandardsTests
         foreach (var file in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
                      .Where(p => !p.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)
                          && !p.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)
+                         && !p.Contains(Path.DirectorySeparatorChar + ".aidevhelpers" + Path.DirectorySeparatorChar)
                          && !InNestedRepo(root, p)))
         {
             var rel = Path.GetRelativePath(root, file).Replace('\\', '/');

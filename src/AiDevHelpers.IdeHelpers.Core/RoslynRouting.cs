@@ -3,18 +3,23 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
 /// <summary>One Roslyn helper's manifest, as the helper writes it to %ProgramData%\AiDevHelpers\roslyn-helpers\&lt;pid&gt;.json.
 /// <c>Framework</c> is <c>net10</c> or <c>net48</c>; a manifest without it is a net10 helper.</summary>
 public sealed record RoslynHelperManifest(
-    [property: JsonPropertyName("pid")] int Pid,
-    [property: JsonPropertyName("pipeName")] string PipeName,
-    [property: JsonPropertyName("solutionPath")] string SolutionPath,
-    [property: JsonPropertyName("framework")] string Framework = "net10");
+    [property: JsonProperty("pid")] int Pid,
+    [property: JsonProperty("pipeName")] string PipeName,
+    [property: JsonProperty("solutionPath")] string SolutionPath,
+    [property: JsonProperty("framework")] string? RawFramework = null)
+{
+    /// <summary>The target framework the helper serves; "net10" when the manifest omits it.</summary>
+    // Newtonsoft passes null for a missing constructor argument (it ignores C# defaults), so the fallback lives here.
+    [JsonIgnore]
+    public string Framework => RawFramework ?? "net10";
+}
 
 /// <summary>Finds the live Roslyn helper for a solution and framework. A manifest whose process is gone is never picked.</summary>
 public static class RoslynHelperRegistry
@@ -41,7 +46,7 @@ public static class RoslynHelperRegistry
             {
                 try
                 {
-                    var manifest = JsonSerializer.Deserialize<RoslynHelperManifest>(File.ReadAllText(file));
+                    var manifest = JsonConvert.DeserializeObject<RoslynHelperManifest>(File.ReadAllText(file));
                     if (manifest is not null)
                     {
                         manifests.Add(manifest);
@@ -53,7 +58,7 @@ public static class RoslynHelperRegistry
                 }
                 catch (JsonException)
                 {
-                    // A damaged manifest is skipped.
+                    // A damaged manifest is skipped (Newtonsoft's JsonException covers its reader and serializer errors).
                 }
             }
         }
@@ -179,8 +184,8 @@ public static class RoslynRouting
     /// <summary>Classifies project file text: <c>net48</c> for a legacy project or one that targets net48, else <c>net10</c>.</summary>
     public static string Classify(string projectText)
     {
-        var legacy = !projectText.Contains("Sdk=", StringComparison.OrdinalIgnoreCase) || projectText.Contains("<TargetFrameworkVersion>", StringComparison.OrdinalIgnoreCase);
-        var net48 = projectText.Contains("<TargetFramework>net48</TargetFramework>", StringComparison.OrdinalIgnoreCase);
+        var legacy = projectText.IndexOf("Sdk=", StringComparison.OrdinalIgnoreCase) < 0 || projectText.IndexOf("<TargetFrameworkVersion>", StringComparison.OrdinalIgnoreCase) >= 0;
+        var net48 = projectText.IndexOf("<TargetFramework>net48</TargetFramework>", StringComparison.OrdinalIgnoreCase) >= 0;
         return legacy || net48 ? "net48" : "net10";
     }
 }
