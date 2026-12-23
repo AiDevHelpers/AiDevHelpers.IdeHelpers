@@ -38,4 +38,24 @@ public sealed class VsInstanceRegistryListTests : IDisposable
         var missing = Path.Combine(_dir, "nope");
         Assert.Empty(VsInstanceRegistry.ListRunning(missing, _ => true));
     }
+
+    [Fact]
+    public void ListRunning_ReadsTheCallerFromTheManifest()
+    {
+        Manifest("6.json", Json(6).Replace("\"LogRoots\":[]", "\"LogRoots\":[],\"Caller\":{\"Id\":\"chat-b\",\"Title\":\"B\",\"Worktree\":null,\"Branch\":null,\"SeenUtc\":\"2026-12-19T12:00:00Z\"}"));
+
+        var live = VsInstanceRegistry.ListRunning(_dir, _ => true);
+
+        Assert.Equal("chat-b", live.Single().Caller?.Id);
+    }
+
+    [Fact]
+    public void CallerRecency_KeepsACallerSeenWithinSixtySeconds_AndDropsAnOlderOne()
+    {
+        var now = DateTime.UtcNow;
+
+        Assert.NotNull(CallerRecency.Current(new ChatCaller("a", null, null, null, now.AddSeconds(-59)), now));
+        Assert.Null(CallerRecency.Current(new ChatCaller("b", null, null, null, now.AddSeconds(-61)), now));
+        Assert.Null(CallerRecency.Current(null, now));
+    }
 }

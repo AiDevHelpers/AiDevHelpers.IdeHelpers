@@ -1,21 +1,29 @@
 <Solution>
-  <Folder Name="/src/">
+  <Folder Name="/Common/">
     <Project Path="src/AiDevHelpers.IdeHelpers.Common/AiDevHelpers.IdeHelpers.Common.csproj" />
+    <Project Path="tests/AiDevHelpers.IdeHelpers.Common.Tests/AiDevHelpers.IdeHelpers.Common.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Core/">
     <Project Path="src/AiDevHelpers.IdeHelpers.Core/AiDevHelpers.IdeHelpers.Core.csproj" />
+    <Project Path="tests/AiDevHelpers.IdeHelpers.Core.Tests/AiDevHelpers.IdeHelpers.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Vsc/">
     <Project Path="src/AiDevHelpers.IdeHelpers.Vsc/AiDevHelpers.IdeHelpers.Vsc.csproj" />
+    <Project Path="tests/AiDevHelpers.IdeHelpers.Vsc.Tests/AiDevHelpers.IdeHelpers.Vsc.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Dotnet/">
     <Project Path="src/AiDevHelpers.IdeHelpers.Dotnet/AiDevHelpers.IdeHelpers.Dotnet.csproj" />
+    <Project Path="tests/AiDevHelpers.IdeHelpers.Dotnet.Tests/AiDevHelpers.IdeHelpers.Dotnet.Tests.csproj" />
   </Folder>
-  <Folder Name="/vs/">
+  <Folder Name="/Vs/">
     <Project Path="src/AiDevHelpers.IdeHelpers.Vs/AiDevHelpers.IdeHelpers.Vs.csproj" />
+    <Project Path="tests/AiDevHelpers.IdeHelpers.Vs.Tests/AiDevHelpers.IdeHelpers.Vs.Tests.csproj" />
   </Folder>
-  <Folder Name="/engines/">
+  <Folder Name="/Engines/">
     <Project Path="src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj" />
   </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/AiDevHelpers.IdeHelpers.Common.Tests/AiDevHelpers.IdeHelpers.Common.Tests.csproj" />
-    <Project Path="tests/AiDevHelpers.IdeHelpers.Core.Tests/AiDevHelpers.IdeHelpers.Core.Tests.csproj" />
-    <Project Path="tests/AiDevHelpers.IdeHelpers.Vs.Tests/AiDevHelpers.IdeHelpers.Vs.Tests.csproj" />
-    <Project Path="tests/AiDevHelpers.IdeHelpers.Vsc.Tests/AiDevHelpers.IdeHelpers.Vsc.Tests.csproj" />
-    <Project Path="tests/AiDevHelpers.IdeHelpers.Dotnet.Tests/AiDevHelpers.IdeHelpers.Dotnet.Tests.csproj" />
+  <Folder Name="/External/ProcessHelpers/">
+    <Project Path="external/ProcessHelpers/src/AiDevHelpers.ProcessHelpers/AiDevHelpers.ProcessHelpers.csproj" />
+    <Project Path="external/ProcessHelpers/tests/AiDevHelpers.ProcessHelpers.Tests/AiDevHelpers.ProcessHelpers.Tests.csproj" />
   </Folder>
 </Solution>

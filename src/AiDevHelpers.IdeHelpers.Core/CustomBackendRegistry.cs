@@ -1,6 +1,6 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
@@ -25,27 +25,27 @@ public static class CustomBackendRegistry
     {
         var entries = new List<CustomBackendEntry>();
         var errors = new List<string>();
-        JsonNode? root;
+        JToken? root;
         try
         {
-            root = JsonNode.Parse(json);
+            root = JToken.Parse(json);
         }
-        catch (JsonException)
+        catch (JsonReaderException)
         {
             return new CustomBackendParse(entries, new[] { "The settings file is not valid JSON." });
         }
 
-        if (root?["customBackends"] is not JsonArray list)
+        if (root?["customBackends"] is not JArray list)
         {
             return new CustomBackendParse(entries, errors);
         }
 
         foreach (var item in list)
         {
-            var name = item?["name"]?.GetValue<string>() ?? string.Empty;
-            var command = item?["command"]?.GetValue<string>() ?? string.Empty;
-            var sha = item?["sha256"]?.GetValue<string>() ?? string.Empty;
-            var args = (item?["args"] as JsonArray)?.Select(a => a?.GetValue<string>() ?? string.Empty).ToList() ?? new List<string>();
+            var name = (string?)item?["name"] ?? string.Empty;
+            var command = (string?)item?["command"] ?? string.Empty;
+            var sha = (string?)item?["sha256"] ?? string.Empty;
+            var args = (item?["args"] as JArray)?.Select(a => (string?)a ?? string.Empty).ToList() ?? new List<string>();
             var before = errors.Count;
 
             if (!NamePattern.IsMatch(name) || BuiltIn.Contains(name))

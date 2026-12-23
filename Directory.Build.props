@@ -9,6 +9,12 @@
     <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
+  <!-- Inside the superproject ProcessHelpers is a sibling folder; a standalone checkout uses the submodule. -->
+  <PropertyGroup>
+    <ProcessHelpersRoot Condition="Exists('$(MSBuildThisFileDirectory)../ProcessHelpers/src')">$(MSBuildThisFileDirectory)../ProcessHelpers</ProcessHelpersRoot>
+    <ProcessHelpersRoot Condition="'$(ProcessHelpersRoot)' == ''">$(MSBuildThisFileDirectory)external/ProcessHelpers</ProcessHelpersRoot>
+  </PropertyGroup>
+
   <!-- Version comes from version.json via Nerdbank.GitVersioning. -->
   <ItemGroup>
     <PackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" PrivateAssets="all" />

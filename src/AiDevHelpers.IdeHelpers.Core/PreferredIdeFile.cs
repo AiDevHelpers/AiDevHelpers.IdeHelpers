@@ -1,5 +1,5 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
@@ -16,8 +16,8 @@ public static class PreferredIdeFile
                 return null;
             }
 
-            var root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
-            return root?["preferredIde"]?.GetValue<string>();
+            var root = JObject.Parse(File.ReadAllText(path));
+            return root["preferredIde"] is JValue { Type: JTokenType.String } ide ? (string?)ide : null;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or FormatException)
         {

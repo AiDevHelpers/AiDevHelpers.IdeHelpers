@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  pull_request:   # every PR pushes a prerelease to GitHub Packages; fork PRs are skipped below
   workflow_dispatch:
 
 permissions:
@@ -10,6 +11,8 @@ permissions:
 
 jobs:
   publish:
+    # Fork PRs get a read-only token, so they cannot push packages.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-latest
     permissions:
       contents: write   # gh release create needs write access to the repo
@@ -27,16 +30,23 @@ jobs:
       - name: Pack
         # bash stops on the first failed command; pwsh does not stop on native errors.
         # Vs is net48 with VSSDK references and ships through the VSIX, not NuGet.
+        # PR builds get a prerelease suffix with the PR number so each PR's package is distinct.
         shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -e
-          dotnet pack src/AiDevHelpers.IdeHelpers.Common/AiDevHelpers.IdeHelpers.Common.csproj -c Release -o out
-          dotnet pack src/AiDevHelpers.IdeHelpers.Core/AiDevHelpers.IdeHelpers.Core.csproj -c Release -o out
-          dotnet pack src/AiDevHelpers.IdeHelpers.Dotnet/AiDevHelpers.IdeHelpers.Dotnet.csproj -c Release -o out
-          dotnet pack src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj -c Release -o out
-          dotnet pack src/AiDevHelpers.IdeHelpers.Vsc/AiDevHelpers.IdeHelpers.Vsc.csproj -c Release -o out
+          SUFFIX=""
+          if [[ -n "$PR_NUMBER" ]]; then SUFFIX="-p:VersionSuffix=pr$PR_NUMBER"; fi
+          dotnet pack src/AiDevHelpers.IdeHelpers.Common/AiDevHelpers.IdeHelpers.Common.csproj -c Release -o out $SUFFIX
+          dotnet pack src/AiDevHelpers.IdeHelpers.Core/AiDevHelpers.IdeHelpers.Core.csproj -c Release -o out $SUFFIX
+          dotnet pack src/AiDevHelpers.IdeHelpers.Dotnet/AiDevHelpers.IdeHelpers.Dotnet.csproj -c Release -o out $SUFFIX
+          dotnet pack src/AiDevHelpers.IdeHelpers.Engines/AiDevHelpers.IdeHelpers.Engines.csproj -c Release -o out $SUFFIX
+          dotnet pack src/AiDevHelpers.IdeHelpers.Vsc/AiDevHelpers.IdeHelpers.Vsc.csproj -c Release -o out $SUFFIX
 
       - name: Publish GitHub Release
+        # PRs publish packages only; no GitHub Release per PR.
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

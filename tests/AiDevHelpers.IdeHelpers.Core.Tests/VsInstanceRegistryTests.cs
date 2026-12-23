@@ -1,5 +1,5 @@
 using System;
-using System.Text.Json;
+using Newtonsoft.Json;
 using AiDevHelpers.IdeHelpers.Core;
 using Xunit;
 
@@ -64,7 +64,7 @@ public sealed class VsInstanceRegistryTests
     public void Manifest_WrittenByTheBridgeShape_RoundTrips()
     {
         var written = new VsInstance(4321, "AiDevHelpers.VS.4321", @"C:\work\app.sln", DateTime.UtcNow, "VisualStudio", Array.Empty<string>());
-        var json = JsonSerializer.Serialize(written);
+        var json = JsonConvert.SerializeObject(written);
 
         var read = VsInstanceRegistry.Parse(json);
 

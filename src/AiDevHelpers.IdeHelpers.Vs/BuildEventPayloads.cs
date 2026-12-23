@@ -1,13 +1,13 @@
 using AiDevHelpers.IdeHelpers.Engines;
-using System.Text.Json.Serialization;
+using Newtonsoft.Json;
 
 namespace AiDevHelpers.IdeHelpers.Vs;
 /// <summary>One per-project build event as published on the event pipe. <see cref="Ok"/> is set only on the done event.</summary>
 public sealed record ProjectBuildEvent(
-    [property: JsonPropertyName("project")] string Project,
-    [property: JsonPropertyName("configuration")] string Configuration,
-    [property: JsonPropertyName("platform")] string Platform,
-    [property: JsonPropertyName("ok"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Ok);
+    [property: JsonProperty("project")] string Project,
+    [property: JsonProperty("configuration")] string Configuration,
+    [property: JsonProperty("platform")] string Platform,
+    [property: JsonProperty("ok", NullValueHandling = NullValueHandling.Ignore)] bool? Ok);
 
 /// <summary>Maps the per-project build handler arguments to event payloads. Kept free of EnvDTE types so it can be unit tested.</summary>
 public static class BuildEventPayloads

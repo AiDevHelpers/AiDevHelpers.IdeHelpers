@@ -1,7 +1,7 @@
 using System;
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
@@ -18,14 +18,25 @@ public static class RepoConfig
     private const string PreferredIdeKey = "preferredIde";
     private const string EventFilterKey = "eventFilter";
 
-    /// <summary>The config path for a solution: <c>&lt;solution folder&gt;\.claude\aidevhelpers.json</c>.</summary>
-    public static string PathFor(string solutionPath) =>
+    /// <summary>The old location, read only until the new file exists: <c>&lt;solution folder&gt;\.claude\aidevhelpers.json</c>.</summary>
+    private static string LegacyPathFor(string solutionPath) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(solutionPath)) ?? string.Empty, ".claude", "aidevhelpers.json");
+
+    /// <summary>The config path for a solution: <c>&lt;solution folder&gt;\.aidevhelpers\settings.json</c>.</summary>
+    public static string PathFor(string solutionPath) =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(solutionPath)) ?? string.Empty, ".aidevhelpers", "settings.json");
+
+    // The file to read: the new one, or the old one until the new one exists.
+    private static string ReadPathFor(string solutionPath)
+    {
+        var path = PathFor(solutionPath);
+        return File.Exists(path) ? path : LegacyPathFor(solutionPath);
+    }
 
     /// <summary>The stored preferred IDE ("VisualStudio" or "VsCode"), or null when none is stored.</summary>
     public static string? PreferredIde(string solutionPath)
     {
-        var path = PathFor(solutionPath);
+        var path = ReadPathFor(solutionPath);
         if (!File.Exists(path))
         {
             return null;
@@ -33,8 +44,8 @@ public static class RepoConfig
 
         try
         {
-            var root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
-            return root?[PreferredIdeKey]?.GetValue<string>();
+            var root = JObject.Parse(File.ReadAllText(path));
+            return root[PreferredIdeKey] is JValue { Type: JTokenType.String } ide ? (string?)ide : null;
         }
         catch (Exception ex) when (ex is JsonException or IOException or InvalidOperationException or FormatException)
         {
@@ -51,11 +62,11 @@ public static class RepoConfig
         }
 
         var path = PathFor(solutionPath);
-        var root = ReadObject(path);
+        var root = ReadObject(ReadPathFor(solutionPath));
         root[PreferredIdeKey] = ide;
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+        File.WriteAllText(path, JsonConvert.SerializeObject(root, Formatting.Indented) + "\n");
     }
 
     /// <summary>
@@ -65,23 +76,23 @@ public static class RepoConfig
     public static (EventFilterSettings Settings, IReadOnlyList<string> Warnings) ReadEventFilter(string solutionPath)
     {
         var defaults = new EventFilterSettings();
-        var path = PathFor(solutionPath);
+        var path = ReadPathFor(solutionPath);
         if (!File.Exists(path))
         {
             return (defaults, []);
         }
 
-        JsonObject? root;
+        JObject? root;
         try
         {
-            root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+            root = JObject.Parse(File.ReadAllText(path));
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {
             return (defaults, ["aidevhelpers.json could not be read; default limits used: " + ex.Message]);
         }
 
-        if (root?[EventFilterKey] is not JsonObject section)
+        if (root?[EventFilterKey] is not JObject section)
         {
             return (defaults, []);
         }
@@ -96,30 +107,30 @@ public static class RepoConfig
         return (settings, warnings);
     }
 
-    private static int WholeNumber(JsonObject section, string key, int fallback, int min, int max, List<string> warnings)
+    private static int WholeNumber(JObject section, string key, int fallback, int min, int max, List<string> warnings)
     {
-        if (!section.TryGetPropertyValue(key, out var node) || node is null)
+        if (!section.TryGetValue(key, out var node) || node is null)
         {
             return fallback;
         }
 
-        if (node is JsonValue value && value.TryGetValue<int>(out var number) && number >= min && number <= max)
+        if (node is JValue { Type: JTokenType.Integer } value && (long)value >= min && (long)value <= max)
         {
-            return number;
+            return (int)value;
         }
 
         warnings.Add($"eventFilter.{key} must be a whole number from {min} to {max}; default {fallback} used.");
         return fallback;
     }
 
-    private static JsonObject ReadObject(string path)
+    private static JObject ReadObject(string path)
     {
         if (!File.Exists(path))
         {
-            return new JsonObject();
+            return new JObject();
         }
 
         // A malformed file throws, so its contents are never overwritten silently.
-        return JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? new JsonObject();
+        return JObject.Parse(File.ReadAllText(path));
     }
 }
