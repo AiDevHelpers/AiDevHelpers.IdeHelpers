@@ -60,6 +60,18 @@ public sealed class GitWorktreeTests : IDisposable
     }
 
     [Fact]
+    public void AFolderThatIsACheckoutRootIsItsOwnRoot()
+    {
+        // A VS Code workspace is a folder, not a solution file, so the folder itself must be checked.
+        var repo = Path.Combine(_root, "repo");
+        Directory.CreateDirectory(Path.Combine(repo, ".git"));
+        File.WriteAllText(Path.Combine(repo, ".git", "HEAD"), "ref: refs/heads/wip\n");
+
+        Assert.Equal("wip", GitWorktree.BranchFor(repo));
+        Assert.Equal(Path.GetFullPath(repo), GitWorktree.RootFor(repo));
+    }
+
+    [Fact]
     public void NotACheckoutHasNoBranchOrRoot()
     {
         Directory.CreateDirectory(_root);

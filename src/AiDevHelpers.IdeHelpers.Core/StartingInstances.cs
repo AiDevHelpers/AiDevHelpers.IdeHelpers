@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
@@ -23,7 +24,7 @@ public static class StartingInstances
             Directory.CreateDirectory(Folder);
             File.WriteAllText(
                 FileFor(pid),
-                JsonSerializer.Serialize(new { pid, solution_path = solutionPath, started_utc = DateTime.UtcNow }));
+                JsonConvert.SerializeObject(new { pid, solution_path = solutionPath, started_utc = DateTime.UtcNow }));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -57,10 +58,10 @@ public static class StartingInstances
         {
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(file));
-                var pid = doc.RootElement.GetProperty("pid").GetInt32();
-                var solution = doc.RootElement.GetProperty("solution_path").GetString();
-                var started = doc.RootElement.GetProperty("started_utc").GetDateTime();
+                var doc = JObject.Parse(File.ReadAllText(file));
+                var pid = (int)doc["pid"]!;
+                var solution = (string?)doc["solution_path"];
+                var started = (DateTime)doc["started_utc"]!;
                 var registered = VsInstanceRegistry.ListRunning().Any(i => i.Pid == pid);
                 if (registered || !IsRunning(pid))
                 {
@@ -70,7 +71,7 @@ public static class StartingInstances
 
                 result.Add(new { pid, solution_path = solution, started_utc = started, bridge_ready = false });
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentNullException or InvalidOperationException or FormatException)
             {
                 // Unreadable marker: skip it.
             }
