@@ -11,6 +11,20 @@ using Newtonsoft.Json.Linq;
 
 namespace AiDevHelpers.IdeHelpers.Core;
 
+/// <summary>The chat that made a call: its id (stable for one MCP session), title, worktree and git branch. Null when unknown.</summary>
+public sealed record ChatCaller(string Id, string? Title, string? Worktree, string? Branch, DateTime? SeenUtc = null);
+
+/// <summary>Keeps a caller only while it is recent: a chat that has not called for 60 seconds is no longer shown.</summary>
+public static class CallerRecency
+{
+    /// <summary>How long a caller stays after its last call.</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromSeconds(60);
+
+    /// <summary>The caller when it was seen within <see cref="Window"/> of <paramref name="nowUtc"/>; otherwise null.</summary>
+    public static ChatCaller? Current(ChatCaller? caller, DateTime nowUtc) =>
+        caller?.SeenUtc is { } seen && nowUtc - seen <= Window ? caller : null;
+}
+
 /// <summary>
 /// Routes a common IDE action to the right running IDE instance and reports which instance answered.
 /// Visual Studio instances are reached over their per-process named pipe (AiDevHelpers.VS.&lt;pid&gt;).
@@ -18,14 +32,14 @@ namespace AiDevHelpers.IdeHelpers.Core;
 public static class IdeInstanceRouter
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(75); // longer than PlanRunner.DefaultTimeout
 
     /// <summary>
     /// Runs <paramref name="action"/> on the instance whose solution matches <paramref name="solutionPath"/>.
     /// With no solution given, the single running instance is used; several instances is an error.
     /// Returns a JSON object that always includes <c>ide</c>, <c>instance_pid</c>, and <c>solution_path</c>.
     /// </summary>
-    public static async Task<string> CallAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null)
+    public static async Task<string> CallAsync(string action, object args, string? solutionPath, CancellationToken ct, string? ide = null, int? instancePid = null, ChatCaller? caller = null)
     {
         // Edit actions for a VS Code solution go to its Roslyn helper; everything else keeps the bridge path below.
         var route = RoslynRouting.DecideAcross(action, ide, solutionPath, FileArguments(args), RoslynHelperRegistry.FindForSolution);
@@ -37,7 +51,7 @@ public static class IdeInstanceRouter
         if (route.Kind == RoslynRouteKind.Helper && route.Helper is { } helper)
         {
             var helperTarget = new VsInstance(helper.Pid, helper.PipeName, helper.SolutionPath, DateTime.UtcNow, "VsCode", Array.Empty<string>());
-            return await SendAsync(helperTarget, action, args, ct);
+            return await SendAsync(helperTarget, action, args, ct, caller);
         }
 
         var instances = VsInstanceRegistry.ListRunning();
@@ -95,7 +109,7 @@ public static class IdeInstanceRouter
             target = instances[0];
         }
 
-        return await SendAsync(target, action, args, ct);
+        return await SendAsync(target, action, args, ct, caller);
     }
 
     /// <summary>The <c>file</c> argument of an action, when it has one; the routing reads its project's framework.</summary>
@@ -144,6 +158,22 @@ public static class IdeInstanceRouter
         });
     }
 
+    /// <summary>The one request line sent to an instance: action, args, and the caller when one is known.</summary>
+    public static string BuildRequestLine(string action, object args, ChatCaller? caller)
+    {
+        if (caller is null)
+        {
+            return JsonConvert.SerializeObject(new { action, args });
+        }
+
+        return JsonConvert.SerializeObject(new
+        {
+            action,
+            args,
+            caller = new { id = caller.Id, title = caller.Title, worktree = caller.Worktree, branch = caller.Branch },
+        });
+    }
+
     // One request line out, one reply line back. Both steps can block on a silent server, so the caller races this.
     private static async Task<string?> ExchangeAsync(NamedPipeClientStream pipe, string request)
     {
@@ -157,7 +187,8 @@ public static class IdeInstanceRouter
         VsInstance target,
         string action,
         object args,
-        CancellationToken ct)
+        CancellationToken ct,
+        ChatCaller? caller = null)
     {
         try
         {
@@ -174,7 +205,7 @@ public static class IdeInstanceRouter
 
             // The write can block on a pipe whose server never reads, so the write and the read share one timeout.
             // On timeout the pipe is disposed, which aborts a stuck write.
-            var exchange = ExchangeAsync(pipe, JsonConvert.SerializeObject(new { action, args }));
+            var exchange = ExchangeAsync(pipe, BuildRequestLine(action, args, caller));
             var finished = await Task.WhenAny(exchange, Task.Delay(ReplyTimeout, ct));
             if (finished != exchange)
             {
@@ -236,6 +267,7 @@ public static class IdeInstanceRouter
         updated_utc = i.UpdatedUtc,
         git_branch = GitWorktree.BranchFor(i.SolutionPath ?? string.Empty),
         git_worktree = GitWorktree.RootFor(i.SolutionPath ?? string.Empty),
+        caller = CallerRecency.Current(i.Caller, DateTime.UtcNow) is { } c ? (object)new { id = c.Id, title = c.Title, worktree = c.Worktree, branch = c.Branch } : null,
     };
 
 }

@@ -25,9 +25,9 @@ public static class InstanceRegistry
     public static string VsCodeEventPipeNameFor(int pid) => $"AiDevHelpers.VsCode.{pid}.events";
 
     /// <summary>Writes this instance's manifest, atomically, with its open solution path.</summary>
-    public static void Write(int pid, string? solutionPath)
+    public static void Write(int pid, string? solutionPath, ChatCaller? caller = null)
     {
-        var record = new VsInstance(pid, PipeNameFor(pid), solutionPath, DateTime.UtcNow, "VisualStudio", Array.Empty<string>());
+        var record = new VsInstance(pid, PipeNameFor(pid), solutionPath, DateTime.UtcNow, "VisualStudio", Array.Empty<string>(), caller);
         System.IO.Directory.CreateDirectory(Directory);
 
         var path = ManifestPath(pid);

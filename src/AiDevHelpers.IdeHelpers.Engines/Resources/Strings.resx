@@ -115,6 +115,12 @@
   <data name="SolutionPathBadExtension" xml:space="preserve"><value>solutionPath must end in .slnx or .sln.</value></data>
   <data name="SolutionFileExists" xml:space="preserve"><value>The solution file already exists: {0}</value></data>
   <data name="NoProjectNamed" xml:space="preserve"><value>No project named '{0}' in the open solution.</value></data>
+  <data name="PackageItemsRequired" xml:space="preserve"><value>Pass items: a list of {project, package, version}, with at least one entry and no empty value.</value></data>
+  <data name="VsixFileRequired" xml:space="preserve"><value>'{0}' is not an existing .vsix file with a manifest.</value></data>
+  <data name="VsixIsBridge" xml:space="preserve"><value>'{0}' is the AiDevHelpers extension itself. Close Visual Studio and run scripts/update-vs-extension.ps1.</value></data>
+  <data name="VsixPerMachine" xml:space="preserve"><value>'{0}' is installed for all users, which needs an administrator. Use the Visual Studio extension installer.</value></data>
+  <data name="VsixNotNewer" xml:space="preserve"><value>'{0}' {1} is already installed, so {2} was not installed.</value></data>
+  <data name="ExtensionManagerMissing" xml:space="preserve"><value>This Visual Studio has no extension manager.</value></data>
   <data name="NoActiveDocumentToFormat" xml:space="preserve"><value>No active document to format.</value></data>
   <data name="NoActiveDocumentToCleanUp" xml:space="preserve"><value>No active document to clean up.</value></data>
   <data name="NoOutputPaneNamed" xml:space="preserve"><value>No output pane named '{0}'.</value></data>

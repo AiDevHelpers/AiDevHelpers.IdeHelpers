@@ -17,7 +17,10 @@ public static class GitWorktree
             return null;
         }
 
-        for (var dir = Path.GetDirectoryName(Path.GetFullPath(solutionPath)); dir is not null; dir = Path.GetDirectoryName(dir))
+        // A folder (a VS Code workspace) is checked itself; a file (a solution) starts at its folder.
+        var full = Path.GetFullPath(solutionPath);
+        var start = Directory.Exists(full) ? full : Path.GetDirectoryName(full);
+        for (var dir = start; dir is not null; dir = Path.GetDirectoryName(dir))
         {
             var git = Path.Combine(dir, ".git");
             if (Directory.Exists(git) || File.Exists(git))
