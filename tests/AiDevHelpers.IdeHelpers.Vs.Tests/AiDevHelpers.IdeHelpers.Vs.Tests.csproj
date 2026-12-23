@@ -17,5 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/AiDevHelpers.IdeHelpers.Vs/AiDevHelpers.IdeHelpers.Vs.csproj" />
+    <ProjectReference Include="../../src/AiDevHelpers.IdeHelpers.Core/AiDevHelpers.IdeHelpers.Core.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0-1.26579.107" />
   </ItemGroup>
 </Project>

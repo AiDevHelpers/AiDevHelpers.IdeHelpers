@@ -17,7 +17,7 @@ namespace AiDevHelpers.IdeHelpers.Core;
 public static class IdeInstanceRouter
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan ReplyTimeout = TimeSpan.FromSeconds(75); // longer than PlanRunner.DefaultTimeout
 
     /// <summary>
     /// Runs <paramref name="action"/> on the instance whose solution matches <paramref name="solutionPath"/>.
