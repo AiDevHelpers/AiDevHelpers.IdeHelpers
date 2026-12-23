@@ -19,7 +19,7 @@ public class SearchPatternsTests
     [Fact]
     public void A_literal_pattern_is_escaped()
     {
-        Assert.True(SearchPatterns.Build("a+", matchCase: true, useRegex: false).IsMatch("a+"));
-        Assert.False(SearchPatterns.Build("a+", matchCase: true, useRegex: false).IsMatch("aa"));
+        Assert.Matches(SearchPatterns.Build("a+", matchCase: true, useRegex: false), "a+");
+        Assert.DoesNotMatch(SearchPatterns.Build("a+", matchCase: true, useRegex: false), "aa");
     }
 }
