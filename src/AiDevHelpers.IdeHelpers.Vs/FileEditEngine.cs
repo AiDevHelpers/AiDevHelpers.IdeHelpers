@@ -129,19 +129,61 @@ public static class FileEditEngine
             return new ReplaceResult(false, relative, result.Matches, 0, null);
         }
 
-        var backupDir = Path.Combine(resolvedRoot, ".aidevhelpers", "backups");
+        var backupPath = WriteWithBackup(resolvedRoot, target, relative, original, bom, result.Text);
+
+        return new ReplaceResult(true, relative, result.Matches, CountChangedLines(decoded, result.Text), backupPath);
+    }
+
+    // Regex replace over one file, for the multi-file replace. Same backup, BOM and atomic write as Replace. A linked file
+    // outside the root is backed up under the root by its name.
+    public static void ReplaceRegex(string root, string target, System.Text.RegularExpressions.Regex regex, string replacement)
+    {
+        var resolvedRoot = Path.GetFullPath(root);
+        var fullTarget = Path.GetFullPath(target);
+        var relative = IsInside(resolvedRoot, fullTarget) ? RelativeTo(resolvedRoot, fullTarget) : Path.GetFileName(fullTarget);
+        var original = File.ReadAllBytes(fullTarget);
+        var bom = DetectBom(original);
+        var decoded = Decode(original.Skip(bom.BomLength).ToArray(), bom.Encoding);
+        WriteWithBackup(resolvedRoot, fullTarget, relative, original, bom, regex.Replace(decoded, replacement));
+    }
+
+    // Writes a byte-exact backup, then swaps the new text in atomically, keeping the BOM. Returns the backup path.
+    private static string WriteWithBackup(string root, string target, string relative, byte[] original, BomInfo bom, string text)
+    {
+        var backupDir = Path.Combine(root, ".aidevhelpers", "backups");
         Directory.CreateDirectory(backupDir);
         var backupPath = Path.Combine(backupDir, BackupName(relative));
         File.WriteAllBytes(backupPath, original);
 
-        var encoded = Encode(result.Text, bom.Encoding);
         var prefix = original.Take(bom.BomLength).ToArray();
         var temp = target + "." + RandomHex(4) + ".tmp";
-        File.WriteAllBytes(temp, prefix.Concat(encoded).ToArray());
-        // The target exists (checked above), so File.Replace swaps the new file in atomically, as .NET Framework has no overwrite flag on Move.
-        File.Replace(temp, target, null);
+        File.WriteAllBytes(temp, prefix.Concat(Encode(text, bom.Encoding)).ToArray());
+        // The target exists (it was just read), so File.Replace swaps the new file in atomically, as .NET Framework has no overwrite flag on Move.
+        ReplaceWithRetry(temp, target);
+        return backupPath;
+    }
 
-        return new ReplaceResult(true, relative, result.Matches, CountChangedLines(decoded, result.Text), backupPath);
+    // A scanner or indexer can hold a file for a moment, which makes the swap fail. Retry briefly, then give up and
+    // leave no temp file behind.
+    private static void ReplaceWithRetry(string temp, string target)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Replace(temp, target, null);
+                return;
+            }
+            catch (IOException) when (attempt < 10)
+            {
+                System.Threading.Thread.Sleep(50);
+            }
+            catch (IOException)
+            {
+                File.Delete(temp);
+                throw;
+            }
+        }
     }
 
     private static string Decode(byte[] body, string encoding) => encoding switch

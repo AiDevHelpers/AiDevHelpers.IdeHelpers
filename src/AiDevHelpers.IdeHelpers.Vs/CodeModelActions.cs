@@ -46,7 +46,7 @@ internal static class CodeModelActions
         var list = new List<object>();
         foreach (var node in root.DescendantNodes())
         {
-            var name = NameOf(node);
+            var name = CodeElementNames.Of(node);
             if (name is null)
             {
                 continue;
@@ -572,14 +572,4 @@ internal static class CodeModelActions
         };
     }
 
-    // Names only the declarations an agent navigates by: namespaces, types, methods, constructors, properties.
-    private static string? NameOf(SyntaxNode node) => node switch
-    {
-        NamespaceDeclarationSyntax ns => ns.Name.ToString(),
-        BaseTypeDeclarationSyntax type => type.Identifier.ValueText,
-        MethodDeclarationSyntax method => method.Identifier.ValueText,
-        ConstructorDeclarationSyntax ctor => ctor.Identifier.ValueText,
-        PropertyDeclarationSyntax property => property.Identifier.ValueText,
-        _ => null,
-    };
 }
