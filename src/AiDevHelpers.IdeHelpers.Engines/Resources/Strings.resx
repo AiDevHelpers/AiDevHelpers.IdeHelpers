@@ -15,6 +15,7 @@
   <data name="NoOpenDocument" xml:space="preserve"><value>No open document for '{0}'.</value></data>
   <data name="DocumentDirty" xml:space="preserve"><value>'{0}' has unsaved changes. Pass discardChanges to close it anyway.</value></data>
   <data name="NoProjectItemFor" xml:space="preserve"><value>No project item for '{0}'.</value></data>
+  <data name="ProjectItemExists" xml:space="preserve"><value>'{0}' is already in project '{1}'.</value></data>
   <data name="TemplateRequiredForNew" xml:space="preserve"><value>Mode fromNew needs a template path.</value></data>
   <data name="UnknownItemMode" xml:space="preserve"><value>Unknown mode '{0}'. Use fromFile or fromNew.</value></data>
   <data name="SolutionHasDirtyDocuments" xml:space="preserve"><value>Unsaved documents: {0}. Pass saveFirst to save them, or close them first.</value></data>
