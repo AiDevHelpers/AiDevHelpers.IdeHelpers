@@ -628,7 +628,7 @@ public sealed class IdeActions(DTE2 dte)
     {
         var pane = FindOutputPane(paneName);
         var text = PaneText(pane);
-        var regex = new System.Text.RegularExpressions.Regex(pattern);
+        var regex = SearchPatterns.Build(pattern, matchCase: true, useRegex: true);
         var matches = text.Split('\n')
             .Select(l => l.TrimEnd('\r'))
             .Where(l => regex.IsMatch(l))
@@ -1477,7 +1477,7 @@ public sealed class IdeActions(DTE2 dte)
 
     private object FindInFiles(string pattern, bool matchCase, bool useRegex, string scope, string? projectName)
     {
-        var regex = BuildSearchPattern(pattern, matchCase, useRegex);
+        var regex = SearchPatterns.Build(pattern, matchCase, useRegex);
         var matches = new List<object>();
         var truncated = false;
         foreach (var file in SearchScopeFiles(scope, projectName))
@@ -1537,8 +1537,14 @@ public sealed class IdeActions(DTE2 dte)
 
     private object ReplaceInFiles(string pattern, string replacement, bool matchCase, bool useRegex, string scope, string? projectName, bool confirm)
     {
-        var regex = BuildSearchPattern(pattern, matchCase, useRegex);
+        var regex = SearchPatterns.Build(pattern, matchCase, useRegex);
         var replaceWith = useRegex ? replacement : replacement.Replace("$", "$$");
+        var root = Path.GetDirectoryName(dte.Solution.FullName);
+        if (string.IsNullOrEmpty(root))
+        {
+            throw new InvalidOperationException(Strings.Get("FileEditNoSolution"));
+        }
+
         var planned = new List<object>();
         var skipped = new List<object>();
         var targets = new List<(string File, int Count)>();
@@ -1572,12 +1578,10 @@ public sealed class IdeActions(DTE2 dte)
         {
             try
             {
-                var original = File.ReadAllText(file);
-                var updated = regex.Replace(original, replaceWith);
-                File.WriteAllText(file, updated);
+                FileEditEngine.ReplaceRegex(root!, file, regex, replaceWith);
                 applied.Add(new { file, matches = count });
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RegexMatchTimeoutException)
             {
                 failed.Add(new { file, error = ex.Message });
             }
@@ -1725,12 +1729,6 @@ public sealed class IdeActions(DTE2 dte)
         }
 
         return new { planned = false, applied = new { name, edits = results } };
-    }
-
-    private static Regex BuildSearchPattern(string pattern, bool matchCase, bool useRegex)
-    {
-        var text = useRegex ? pattern : Regex.Escape(pattern);
-        return new Regex(text, matchCase ? RegexOptions.None : RegexOptions.IgnoreCase);
     }
 
     private static List<(int Line, string Text)> SearchFile(string path, Regex regex)
