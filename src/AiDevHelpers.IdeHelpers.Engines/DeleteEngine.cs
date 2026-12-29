@@ -89,12 +89,7 @@ internal static class DeleteEngine
         edited = await EditChecks.FormatFileAsync(edited, target.DocumentId, plan).ConfigureAwait(false);
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys.Concat(references.Select(r => r.DocumentId)), plan).ConfigureAwait(false);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     /// <summary>
@@ -172,11 +167,6 @@ internal static class DeleteEngine
         edited = await EditChecks.FormatFileAsync(edited, target.DocumentId, plan).ConfigureAwait(false);
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys.Concat(references.Select(r => r.DocumentId)), plan).ConfigureAwait(false);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 }

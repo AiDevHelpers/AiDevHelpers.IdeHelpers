@@ -107,21 +107,13 @@ internal static class InlineMethodEngine
 
         changes[documentId].Add(new TextChange(declaration.FullSpan, ""));
         var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
-        foreach (var id in changes.Keys)
-        {
-            edited = await EditChecks.FormatFileAsync(edited, id, plan).ConfigureAwait(false);
-        }
+        edited = await EditChecks.FormatFilesAsync(edited, changes.Keys, plan).ConfigureAwait(false);
 
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys.Concat(references.Select(r => r.DocumentId)), plan).ConfigureAwait(false);
         plan.Files.AddRange(changes.Keys.Select(id => solution.GetDocument(id)!.FilePath ?? id.ToString()));
         plan.Warnings.Add(Strings.Format("InlineDone", symbol.Name, references.Count));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // The single value expression of a method: its expression body, or the one return statement of its block.

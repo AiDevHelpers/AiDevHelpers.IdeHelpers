@@ -20,20 +20,12 @@ internal static class GenerateMembersEngine
     public static async Task<MethodEditPlan> PlanAsync(Solution solution, string file, int line, string kind, IReadOnlyList<string> memberNames)
     {
         var plan = new MethodEditPlan();
-        var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault();
-        var document = documentId is null ? null : solution.GetDocument(documentId);
-        if (document is null)
+        if (await EditDocument.LoadAsync(solution, file, line, plan).ConfigureAwait(false) is not { } loaded)
         {
-            plan.Reasons.Add(Strings.Format("NoRoslynDocumentFor", file));
             return plan;
         }
 
-        var text = await document.GetTextAsync().ConfigureAwait(false);
-        if (line < 1 || line > text.Lines.Count)
-        {
-            plan.Reasons.Add(Strings.Format("LineOutOfRange", line, file));
-            return plan;
-        }
+        var (documentId, document, text) = loaded;
 
         if (kind is not ("equals" or "hashcode" or "tostring"))
         {
@@ -131,12 +123,7 @@ internal static class GenerateMembersEngine
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, new[] { documentId! }, plan).ConfigureAwait(false);
         plan.Files.Add(document.FilePath ?? file);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static string TypeText(ISymbol member) => member switch

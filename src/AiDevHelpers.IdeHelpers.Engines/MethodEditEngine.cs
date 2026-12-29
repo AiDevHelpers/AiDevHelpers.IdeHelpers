@@ -125,6 +125,17 @@ internal sealed class MethodEditPlan
 
     public bool Refused => Reasons.Count > 0;
 
+    /// <summary>Takes <paramref name="edited"/> as the result, unless a check refused the plan.</summary>
+    public MethodEditPlan Complete(Microsoft.CodeAnalysis.Solution edited)
+    {
+        if (!Refused)
+        {
+            Result = edited;
+        }
+
+        return this;
+    }
+
     public object ToReply() => new
     {
         refused = Refused,
@@ -172,20 +183,12 @@ internal static class MethodEditEngine
     {
         var plan = new MethodEditPlan();
 
-        var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault();
-        var document = documentId is null ? null : solution.GetDocument(documentId);
-        if (document is null)
+        if (await EditDocument.LoadAsync(solution, file, line, plan).ConfigureAwait(false) is not { } loaded)
         {
-            plan.Reasons.Add(Strings.Format("NoRoslynDocumentFor", file));
             return plan;
         }
 
-        var text = await document.GetTextAsync().ConfigureAwait(false);
-        if (line < 1 || line > text.Lines.Count)
-        {
-            plan.Reasons.Add(Strings.Format("LineOutOfRange", line, file));
-            return plan;
-        }
+        var (documentId, document, text) = loaded;
 
         var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
         var model = await document.GetSemanticModelAsync().ConfigureAwait(false);
@@ -287,12 +290,7 @@ internal static class MethodEditEngine
             plan.Warnings.Add(Strings.Get("MethodEditWarnCandidates"));
         }
 
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // The node a reference token belongs to: the whole invocation when the token names the called method, else the token's parent.

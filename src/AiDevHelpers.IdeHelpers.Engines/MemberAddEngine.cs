@@ -24,20 +24,12 @@ internal static class MemberAddEngine
     public static async Task<MethodEditPlan> PlanAsync(Solution solution, string file, int line, IReadOnlyList<MemberSpec> specs, bool finalize)
     {
         var plan = new MethodEditPlan();
-        var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault();
-        var document = documentId is null ? null : solution.GetDocument(documentId);
-        if (document is null)
+        if (await EditDocument.LoadAsync(solution, file, line, plan).ConfigureAwait(false) is not { } loaded)
         {
-            plan.Reasons.Add(Strings.Format("NoRoslynDocumentFor", file));
             return plan;
         }
 
-        var text = await document.GetTextAsync().ConfigureAwait(false);
-        if (line < 1 || line > text.Lines.Count)
-        {
-            plan.Reasons.Add(Strings.Format("LineOutOfRange", line, file));
-            return plan;
-        }
+        var (documentId, document, text) = loaded;
 
         var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
         var lineText = text.Lines[line - 1].ToString();
@@ -129,12 +121,7 @@ internal static class MemberAddEngine
             await EditChecks.CheckNewDiagnosticsAsync(solution, edited, new[] { documentId! }, plan).ConfigureAwait(false);
         }
 
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     internal static IEnumerable<string> NamesOf(MemberDeclarationSyntax member) => member switch

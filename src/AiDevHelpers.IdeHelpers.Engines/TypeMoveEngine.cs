@@ -249,12 +249,7 @@ internal static class TypeMoveEngine
 
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys, plan).ConfigureAwait(false);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static void Need(Dictionary<DocumentId, SortedSet<string>> needs, DocumentId id, string name)

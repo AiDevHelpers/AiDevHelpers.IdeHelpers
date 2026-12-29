@@ -121,11 +121,6 @@ internal static class ExtractInterfaceEngine
         plan.Files.Add(path);
         plan.Warnings.Add(Strings.Format("ExtractInterfaceDone", "I" + interfaceName, symbol.Name, string.Join(", ", memberNames)));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 }

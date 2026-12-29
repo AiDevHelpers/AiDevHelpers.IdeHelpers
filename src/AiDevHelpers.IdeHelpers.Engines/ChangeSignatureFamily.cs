@@ -155,12 +155,7 @@ internal static class ChangeSignatureFamily
         }
 
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static bool HasDocComment(SyntaxNode declaration) =>
