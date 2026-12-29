@@ -495,8 +495,8 @@ public sealed class IdeActions(DTE2 dte)
         }
     }
 
-    // Formats every C# file under the solution folder through the IDE, saving each one. SDK-style projects do not list
-    // their .cs files as project items, so the files are found on disk. Each file is opened, formatted and saved.
+    // Formats every C# file under the solution folder through the IDE: each file is opened, formatted and saved. The
+    // files are found on disk, so ones that belong to no project are formatted too.
     private object FormatSolution()
     {
         var solutionDir = Path.GetDirectoryName(dte.Solution.FullName);
@@ -1841,6 +1841,21 @@ public sealed class IdeActions(DTE2 dte)
 
     // ---- Phase 3: solution and projects ----
 
+    // The DTE TargetFramework property is a packed version number; the moniker is the readable one.
+    internal static string PropertyToRead(string name) => name == "TargetFramework" ? "TargetFrameworkMoniker" : name;
+
+    // The project system answers "" for a name it does not know.
+    internal static string? PropertyText(object? value) => NullIfEmpty(value?.ToString());
+
+    // Adding a file twice opens a dialog that blocks the UI thread.
+    internal static void RequireNotInProject(bool present, string file, string projectName)
+    {
+        if (present)
+        {
+            throw new ArgumentException(Strings.Format("ProjectItemExists", file, projectName));
+        }
+    }
+
     // Reads named project properties. An unknown name gives null, not an error.
     private object ProjectProperties(string projectName, IReadOnlyList<string> names)
     {
@@ -1850,7 +1865,7 @@ public sealed class IdeActions(DTE2 dte)
         {
             try
             {
-                values[name] = project.Properties.Item(name).Value?.ToString();
+                values[name] = PropertyText(project.Properties.Item(PropertyToRead(name)).Value);
             }
             catch (COMException)
             {
@@ -1873,6 +1888,11 @@ public sealed class IdeActions(DTE2 dte)
         if (mode is not ("fromFile" or "fromNew"))
         {
             throw new ArgumentException(Strings.Format("UnknownItemMode", mode));
+        }
+
+        if (mode == "fromFile")
+        {
+            RequireNotInProject(FindProjectItemIn(project.ProjectItems, file) is not null, file, projectName);
         }
 
         var change = new { project = projectName, file, mode, template };

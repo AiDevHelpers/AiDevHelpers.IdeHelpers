@@ -15,6 +15,7 @@
   <data name="NoOpenDocument" xml:space="preserve"><value>No open document for '{0}'.</value></data>
   <data name="DocumentDirty" xml:space="preserve"><value>'{0}' has unsaved changes. Pass discardChanges to close it anyway.</value></data>
   <data name="NoProjectItemFor" xml:space="preserve"><value>No project item for '{0}'.</value></data>
+  <data name="ProjectItemExists" xml:space="preserve"><value>'{0}' is already in project '{1}'.</value></data>
   <data name="TemplateRequiredForNew" xml:space="preserve"><value>Mode fromNew needs a template path.</value></data>
   <data name="UnknownItemMode" xml:space="preserve"><value>Unknown mode '{0}'. Use fromFile or fromNew.</value></data>
   <data name="SolutionHasDirtyDocuments" xml:space="preserve"><value>Unsaved documents: {0}. Pass saveFirst to save them, or close them first.</value></data>
@@ -236,7 +237,6 @@ There are no user-configurable bridge settings at this time.</value></data>
   <data name="AsyncDepthReached" xml:space="preserve"><value>a call above depth {0} would need an await in a method that is not async; raise depth</value></data>
   <data name="AsyncDone" xml:space="preserve"><value>made {0} and {1} method(s) async; name is {2}</value></data>
   <data name="ConvertAsyncShape" xml:space="preserve"><value>the method is already async, overrides, implements an interface, or is an explicit implementation</value></data>
-  <data name="ConvertAsyncCallers" xml:space="preserve"><value>the method has {0} references; each caller would need an await, which is not written yet, so it is refused</value></data>
   <data name="ConvertMethodShape" xml:space="preserve"><value>the method must have no parameters, return a value from one expression, and not be async, generic, virtual, override, an interface member or an explicit implementation</value></data>
   <data name="ConvertMethodUseNotCall" xml:space="preserve"><value>a use of the method is not a call with no arguments; it is refused</value></data>
   <data name="ConvertMethodToPropertyDone" xml:space="preserve"><value>{0} is now a property; {1} calls redirected</value></data>
