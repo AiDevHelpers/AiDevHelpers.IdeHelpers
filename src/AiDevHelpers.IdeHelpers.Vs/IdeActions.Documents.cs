@@ -11,6 +11,9 @@ using System.Runtime.InteropServices;
 using EnvDTE;
 using EnvDTE80;
 
+using System.Threading.Tasks;
+using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
 using static AiDevHelpers.IdeHelpers.Engines.ArgumentParsers;
 
 namespace AiDevHelpers.IdeHelpers.Vs;
@@ -127,12 +130,16 @@ public sealed partial class IdeActions
         return new { file, line, opened = true };
     }
 
-    private object FindInFiles(string pattern, bool matchCase, bool useRegex, string scope, string? projectName)
+    private async Task<object> FindInFilesAsync(string pattern, bool matchCase, bool useRegex, string scope, string? projectName)
     {
         var regex = SearchPatterns.Build(pattern, matchCase, useRegex);
         var matches = new List<object>();
         var truncated = false;
-        foreach (var file in SearchScopeFiles(scope, projectName))
+
+        // The file list comes from the IDE; reading and matching the files does not need the UI thread.
+        var files = SearchScopeFiles(scope, projectName).ToList();
+        await TaskScheduler.Default;
+        foreach (var file in files)
         {
             foreach (var (line, text) in SearchFile(file, regex))
             {

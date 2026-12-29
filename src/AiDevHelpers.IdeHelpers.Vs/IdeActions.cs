@@ -33,7 +33,7 @@ public sealed partial class IdeActions(DTE2 dte)
     internal Func<Func<Task<object>>, Task<object>> OnUiThread { get; set; } = OnUiThreadAsync;
 
     /// <summary>
-    /// The actions that must not block the UI thread: package and extension installs, and every edit plan. Call it first, from any
+    /// The actions that must not block the UI thread: package and extension installs, long searches, and every edit plan. Call it first, from any
     /// thread. Returns null for every other action, which the caller then runs through <see cref="Invoke" /> on the UI thread.
     /// </summary>
     public Task<object>? TryInvokeAsync(string action, JToken args) => action switch
@@ -47,6 +47,15 @@ public sealed partial class IdeActions(DTE2 dte)
             RequireString(args, "newName"),
             OptionalBool(args, "confirm") == true,
             Quietly)),
+        "semanticReferences" => OnUiThread(() => CodeModelActions.SemanticReferencesAsync(
+            RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1)),
+        "listUnused" => OnUiThread(() => CodeModelActions.ListUnusedAsync(OptionalString(args, "project"), OptionalBool(args, "includePublic") == true)),
+        "findInFiles" => OnUiThread(() => FindInFilesAsync(
+            RequireString(args, "pattern"),
+            OptionalBool(args, "matchCase") == true,
+            OptionalBool(args, "useRegex") == true,
+            OptionalString(args, "scope") ?? "solution",
+            OptionalString(args, "project"))),
         _ => PlanActions.Find(action) is { } plan ? OnUiThread(() => PlanActions.RunAsync(plan, args, Quietly)) : null,
     };
 
@@ -139,12 +148,6 @@ public sealed partial class IdeActions(DTE2 dte)
         "listThreads" => ListThreads(),
         "listExceptions" => ListExceptions(OptionalString(args, "group")),
         "listStackFrames" => ListStackFrames(),
-        "findInFiles" => FindInFiles(
-            RequireString(args, "pattern"),
-            OptionalBool(args, "matchCase") == true,
-            OptionalBool(args, "useRegex") == true,
-            OptionalString(args, "scope") ?? "solution",
-            OptionalString(args, "project")),
         "replaceInFile" => ReplaceInFile(args),
         "replaceInFiles" => ReplaceInFiles(
             RequireString(args, "pattern"),
@@ -162,12 +165,10 @@ public sealed partial class IdeActions(DTE2 dte)
         "undoGroup" => UndoGroup(RequireString(args, "name"), args, OptionalBool(args, "confirm") == true),
         "listCodeElements" => CodeModelActions.ListCodeElements(RequireString(args, "file")),
         "symbolKeys" => CodeModelActions.SymbolKeys(RequireStringArray(args, "files")),
-        "semanticReferences" => CodeModelActions.SemanticReferences(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1),
         "completeAt" => CodeModelActions.CompleteAt(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1, OptionalInt(args, "limit") ?? 50),
         "semanticDefinition" => CodeModelActions.SemanticDefinition(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1),
         "checkDocs" => CodeModelActions.CheckDocs(RequireString(args, "file")),
         "listCodeActions" => CodeModelActions.ListCodeActions(RequireString(args, "file"), RequireInt(args, "line")),
-        "listUnused" => CodeModelActions.ListUnused(OptionalString(args, "project"), OptionalBool(args, "includePublic") == true),
         "projectProperties" => ProjectProperties(RequireString(args, "project"), RequireStringArray(args, "names")),
         "addProjectItem" => AddProjectItem(
             RequireString(args, "project"),

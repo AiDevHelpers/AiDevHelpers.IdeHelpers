@@ -82,7 +82,7 @@ internal static class ExtractInterfaceEngine
         }
 
         var documentType = type;
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var usings = root.DescendantNodes().OfType<UsingDirectiveSyntax>().Select(u => u.WithoutTrivia().ToString()).Distinct().ToList();
         var ns = type.Parent is BaseNamespaceDeclarationSyntax nsDecl ? nsDecl.Name.ToString() : "";
         var body = new List<string> { "public interface I" + interfaceName, "{" };

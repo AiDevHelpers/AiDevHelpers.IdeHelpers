@@ -45,7 +45,7 @@ internal static class UpdateDocsEngine
             return plan;
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var updates = new DocUpdates { NewSummary = summary };
         updates.Items.AddRange(items);
         var result = MethodDocUpdater.Update(method, symbol, symbol, updates, false, eol);

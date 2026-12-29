@@ -73,7 +73,7 @@ internal static class MemberAddEngine
             return plan;
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var donor = type.Members.FirstOrDefault(m => m.GetLeadingTrivia().Any(t => t.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia)));
         var lines = new List<string>();
         foreach (var spec in specs)

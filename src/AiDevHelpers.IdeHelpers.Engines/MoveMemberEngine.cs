@@ -152,7 +152,7 @@ internal static class MoveMemberEngine
 
         var movedText = fullText.Trim().Replace("\r\n", "\n").Split('\n').Select(l => l.TrimEnd()).ToList();
         var destinationText = await solution.GetDocument(destinationId)!.GetTextAsync().ConfigureAwait(false);
-        var eol = destinationText.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = destinationText.Eol();
         var destinationType = destinationDeclaration;
         var indent = destinationType.Members.Count > 0
             ? MethodAddEngine.LeadingWhitespace(destinationText.Lines.GetLineFromPosition(destinationType.Members[0].SpanStart).ToString())

@@ -107,7 +107,7 @@ internal static class GenerateMembersEngine
                 break;
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var indent = type.Members.Count > 0
             ? MethodAddEngine.LeadingWhitespace(text.Lines.GetLineFromPosition(type.Members[0].SpanStart).ToString())
             : MethodAddEngine.LeadingWhitespace(text.Lines.GetLineFromPosition(type.CloseBraceToken.SpanStart).ToString()) + "    ";

@@ -43,7 +43,7 @@ internal static class EnumMemberEngine
             return plan;
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var member = value is null ? name : name + " = " + value.Trim();
         var lastLine = enumNode.Members.Count > 0 ? enumNode.Members[enumNode.Members.Count - 1] : null;
         var indent = lastLine is not null

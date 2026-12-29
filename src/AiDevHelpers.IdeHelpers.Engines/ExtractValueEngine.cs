@@ -91,7 +91,7 @@ internal static class ExtractValueEngine
             declaration = "var " + name + " = " + wanted + ";";
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var indent = MethodAddEngine.LeadingWhitespace(text.Lines.GetLineFromPosition(statement.SpanStart).ToString());
         var changes = new Dictionary<DocumentId, List<TextChange>>
         {

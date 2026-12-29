@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.FindSymbols;
@@ -14,10 +16,13 @@ namespace AiDevHelpers.IdeHelpers.Engines;
 /// </summary>
 internal static class UnusedFinder
 {
-    public static async Task<List<object>> FindAsync(Solution solution, string? projectName, bool includePublic)
+    private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(60);
+
+    /// <summary>The unused symbols found. <c>Truncated</c> is true when the time limit left some unchecked.</summary>
+    public static async Task<(List<object> Unused, bool Truncated)> FindAsync(Solution solution, string? projectName, bool includePublic)
     {
-        var found = new List<object>();
-        foreach (var project in solution.Projects.Where(p => projectName is null || string.Equals(p.Name, projectName, System.StringComparison.OrdinalIgnoreCase)))
+        var candidates = new List<(Project Project, ISymbol Symbol, string Kind)>();
+        foreach (var project in solution.Projects.Where(p => projectName is null || string.Equals(p.Name, projectName, StringComparison.OrdinalIgnoreCase)))
         {
             var compilation = await project.GetCompilationAsync().ConfigureAwait(false);
             if (compilation is null)
@@ -27,22 +32,46 @@ internal static class UnusedFinder
 
             foreach (var type in AllTypes(compilation.Assembly.GlobalNamespace))
             {
-                if (IsCandidate(type, includePublic) && !await HasReferencesAsync(solution, type).ConfigureAwait(false))
+                if (IsCandidate(type, includePublic))
                 {
-                    found.Add(Entry(project, type, "type", LowConfidence(type)));
+                    candidates.Add((project, type, "type"));
                 }
 
                 foreach (var member in type.GetMembers().Where(m => !m.IsImplicitlyDeclared && IsMemberCandidate(m, includePublic)))
                 {
-                    if (!await HasReferencesAsync(solution, member).ConfigureAwait(false))
-                    {
-                        found.Add(Entry(project, member, member.Kind.ToString().ToLowerInvariant(), LowConfidence(member)));
-                    }
+                    candidates.Add((project, member, member.Kind.ToString().ToLowerInvariant()));
                 }
             }
         }
 
-        return found;
+        // Each candidate needs a solution-wide search, so they run side by side, up to the time limit.
+        using var limit = new CancellationTokenSource(TimeLimit);
+        using var slots = new SemaphoreSlim(Math.Max(1, Environment.ProcessorCount - 1));
+        var truncated = false;
+        var checks = candidates.Select(async candidate =>
+        {
+            try
+            {
+                await slots.WaitAsync(limit.Token).ConfigureAwait(false);
+                try
+                {
+                    var used = await Task.Run(() => HasReferencesAsync(solution, candidate.Symbol, limit.Token), limit.Token).ConfigureAwait(false);
+                    return used ? null : Entry(candidate.Project, candidate.Symbol, candidate.Kind, LowConfidence(candidate.Symbol));
+                }
+                finally
+                {
+                    slots.Release();
+                }
+            }
+            catch (OperationCanceledException) when (limit.IsCancellationRequested)
+            {
+                truncated = true;
+                return null;
+            }
+        }).ToList();
+
+        var found = await Task.WhenAll(checks).ConfigureAwait(false);
+        return (found.OfType<object>().ToList(), truncated);
     }
 
     private static IEnumerable<INamedTypeSymbol> AllTypes(INamespaceSymbol ns)
@@ -86,9 +115,9 @@ internal static class UnusedFinder
         && member.Locations.Any(l => l.IsInSource)
         && (includePublic || member.DeclaredAccessibility is Accessibility.Private or Accessibility.Internal or Accessibility.ProtectedAndInternal or Accessibility.Protected);
 
-    private static async Task<bool> HasReferencesAsync(Solution solution, ISymbol symbol)
+    private static async Task<bool> HasReferencesAsync(Solution solution, ISymbol symbol, CancellationToken cancellation)
     {
-        var refs = await SymbolFinder.FindReferencesAsync(symbol, solution).ConfigureAwait(false);
+        var refs = await SymbolFinder.FindReferencesAsync(symbol, solution, cancellation).ConfigureAwait(false);
         return refs.Any(r => r.Locations.Any(l => l.Location.IsInSource && !symbol.Locations.Contains(l.Location)));
     }
 

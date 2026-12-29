@@ -78,7 +78,7 @@ internal static class MethodAddEngine
             return plan;
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var (insertAt, before, suffix, memberIndent) = FindInsertion(text, type, existing, afterLine, eol, plan);
         if (plan.Refused)
         {
@@ -198,7 +198,7 @@ internal static class MethodAddEngine
             return plan;
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var indent = LeadingWhitespace(text.Lines.GetLineFromPosition(statement.SpanStart).ToString());
         var lines = newMethodText.Replace("\r\n", "\n").Trim().Split('\n').Select(l => l.Length == 0 ? "" : indent + l.TrimEnd());
         var change = new TextChange(new TextSpan(text.Lines.GetLineFromPosition(statement.Span.End).End, 0), eol + string.Join(eol, lines));

@@ -144,6 +144,20 @@ public class MediumFindingTests
         Assert.Equal("x b;\r\ny b;\r\n", File.ReadAllText(file));
     }
 
+    [Fact]
+    public async Task Unused_search_reports_only_the_member_without_references()
+    {
+        using var workspace = new AdhocWorkspace();
+        var solution = Load(workspace, "class C\n{\n    private void Used() { }\n    private void Lonely() { }\n    internal void M() => Used();\n}\n");
+
+        var (unused, truncated) = await UnusedFinder.FindAsync(solution, null, includePublic: false);
+
+        var names = unused.Select(u => (string)u.GetType().GetProperty("name")!.GetValue(u)!).ToList();
+        Assert.False(truncated);
+        Assert.Contains("C.Lonely()", names);
+        Assert.DoesNotContain("C.Used()", names);
+    }
+
     private sealed class TempFolder : IDisposable
     {
         public string Path { get; } = Directory.CreateDirectory(System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"))).FullName;

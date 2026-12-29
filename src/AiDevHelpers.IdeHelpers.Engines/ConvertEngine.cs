@@ -32,7 +32,7 @@ internal static partial class ConvertEngine
         var lineText = text.Lines[line - 1].ToString();
         var position = text.Lines[line - 1].Start + (lineText.Length - lineText.TrimStart().Length);
         var node = root!.FindToken(Math.Min(position, root.FullSpan.End)).Parent;
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         switch (kind)
         {
             case "field-to-property":

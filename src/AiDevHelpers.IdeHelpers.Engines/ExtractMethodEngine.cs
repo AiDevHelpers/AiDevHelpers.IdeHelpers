@@ -113,7 +113,7 @@ internal static class ExtractMethodEngine
         var returnType = outSymbol is null ? "void" : TypeOf(outSymbol);
         var isStatic = method.Modifiers.Any(m => m.IsKind(SyntaxKind.StaticKeyword));
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var callIndent = MethodAddEngine.LeadingWhitespace(lineOf(text, startLine));
         var methodIndent = MethodAddEngine.LeadingWhitespace(lineOf(text, text.Lines.GetLineFromPosition(method.SpanStart).LineNumber + 1));
         var bodyIndent = methodIndent + "    ";

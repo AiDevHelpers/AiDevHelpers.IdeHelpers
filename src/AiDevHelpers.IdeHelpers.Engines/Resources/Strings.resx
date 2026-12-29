@@ -140,6 +140,7 @@
   <data name="OutputWindowUnavailable" xml:space="preserve"><value>The Output window service is not available.</value></data>
   <data name="DteUnavailable" xml:space="preserve"><value>Visual Studio DTE service is unavailable.</value></data>
   <data name="MenuCommandServiceUnavailable" xml:space="preserve"><value>IMenuCommandService is unavailable.</value></data>
+  <data name="WatchTimeBudgetSpent" xml:space="preserve"><value>not evaluated: the other watches used the time allowed</value></data>
   <data name="NotAtBreakpointReason" xml:space="preserve"><value>not stopped at a breakpoint</value></data>
   <data name="BookmarkIdFormat" xml:space="preserve"><value>Bookmark id must be 'file|line'.</value></data>
   <data name="BridgeWindowNotCreated" xml:space="preserve"><value>Could not create the IDE Bridge window.</value></data>
