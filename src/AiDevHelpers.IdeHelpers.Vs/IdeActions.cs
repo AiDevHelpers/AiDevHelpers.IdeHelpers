@@ -29,34 +29,60 @@ public sealed class IdeActions(DTE2 dte)
     /// <summary>True (default) answers the IDE's dialogs with its defaults during each action. Set by the MCP server's "configure" action.</summary>
     public bool AutoDismissDialogs { get; set; } = true;
 
+    // How an async action reaches the UI thread. Tests replace it: there is no UI thread outside Visual Studio.
+    internal Func<Func<Task<object>>, Task<object>> OnUiThread { get; set; } = OnUiThreadAsync;
+
     /// <summary>
-    /// The actions that must not block the UI thread. Returns null for every other action, which the caller then runs through
-    /// <see cref="Invoke" /> on the UI thread.
+    /// The actions that must not block the UI thread: package and extension installs, and every edit plan. Call it first, from any
+    /// thread. Returns null for every other action, which the caller then runs through <see cref="Invoke" /> on the UI thread.
     /// </summary>
     public Task<object>? TryInvokeAsync(string action, JToken args) => action switch
     {
         "packageUpdate" => new PackageActions(dte).UpdateAsync(args),
         "extensionInstall" => new ExtensionActions().InstallAsync(args),
-        _ => null,
+        "renameSymbol" => OnUiThread(() => CodeModelActions.RenameSymbolAsync(
+            RequireString(args, "file"),
+            RequireInt(args, "line"),
+            OptionalInt(args, "column") ?? 1,
+            RequireString(args, "newName"),
+            OptionalBool(args, "confirm") == true,
+            Quietly)),
+        _ => PlanActions.Find(action) is { } plan ? OnUiThread(() => PlanActions.RunAsync(plan, args, Quietly)) : null,
     };
+
+    // Starts on the UI thread without blocking it: the join factory brings each continuation back to it.
+    private static Task<object> OnUiThreadAsync(Func<Task<object>> run) =>
+        Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+        {
+            await Microsoft.VisualStudio.Shell.ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            return await run().ConfigureAwait(true);
+        }).Task;
 
     public object Invoke(string action, JToken args)
     {
         // Callers switch to the UI thread first (BridgePackage); this asserts it at runtime.
         Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
 
-        // Modal prompts (line endings, reload, save) would freeze the UI thread and the bridge with it. Suppressing UI for the
-        // duration of one action lets the IDE answer with its defaults instead of waiting. Restored afterwards.
+        object? result = null;
+        Quietly(() => result = InvokeOnUiThread(action, args));
+        return result!;
+    }
+
+    // Modal prompts (line endings, reload, save) would freeze the UI thread and the bridge with it. Suppressing UI for the
+    // duration of one step lets the IDE answer with its defaults instead of waiting. Restored afterwards.
+    private void Quietly(Action run)
+    {
         if (!AutoDismissDialogs)
         {
-            return InvokeOnUiThread(action, args);
+            run();
+            return;
         }
 
         var previous = dte.SuppressUI;
         dte.SuppressUI = true;
         try
         {
-            return InvokeOnUiThread(action, args);
+            run();
         }
         finally
         {
@@ -174,240 +200,9 @@ public sealed class IdeActions(DTE2 dte)
         "semanticReferences" => CodeModelActions.SemanticReferences(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1),
         "completeAt" => CodeModelActions.CompleteAt(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1, OptionalInt(args, "limit") ?? 50),
         "semanticDefinition" => CodeModelActions.SemanticDefinition(RequireString(args, "file"), RequireInt(args, "line"), OptionalInt(args, "column") ?? 1),
-        "renameSymbol" => CodeModelActions.RenameSymbol(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalInt(args, "column") ?? 1,
-            RequireString(args, "newName"),
-            OptionalBool(args, "confirm") == true),
-        "editMethod" => CodeModelActions.EditMethod(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalInt(args, "column") ?? 1,
-            RequireString(args, "newMethodText"),
-            ParseCallerEdits(args),
-            ParseDocUpdates(args),
-            ParseMemberSpecs(args),
-            OptionalBool(args, "rewriteCallers") == true,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "threadParameter" => CodeModelActions.ThreadParameter(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalInt(args, "column") ?? 1,
-            RequireString(args, "declaration"),
-            RequireString(args, "valueAtTop"),
-            OptionalInt(args, "depth") ?? 1,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "addEnumMember" => CodeModelActions.AddEnumMember(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "name"),
-            OptionalString(args, "value"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "editEnumMember" => CodeModelActions.EditEnumMember(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "value"),
-            OptionalBool(args, "allowValueChange") == true,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "editType" => CodeModelActions.EditType(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalString(args, "modifiers"),
-            ArgumentParsers.Property(args, "baseList") is not null ? StringList(args, "baseList").ToList() : null,
-            StringList(args, "attributesAdd").ToList(),
-            StringList(args, "attributesRemove").ToList(),
-            OptionalString(args, "typeParameters"),
-            OptionalString(args, "constraints"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
         "checkDocs" => CodeModelActions.CheckDocs(RequireString(args, "file")),
         "listCodeActions" => CodeModelActions.ListCodeActions(RequireString(args, "file"), RequireInt(args, "line")),
-        "removeUnused" => CodeModelActions.RemoveUnused(ParseUnusedItems(args), OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "updateDocs" => CodeModelActions.UpdateDocs(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalString(args, "summary"),
-            ParseDocUpdates(args).Items,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "convert" => CodeModelActions.Convert(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "kind"),
-            OptionalInt(args, "depth") ?? 0,
-            OptionalBool(args, "suffix") == true,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "extractInterface" => CodeModelActions.ExtractInterface(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "interfaceName"),
-            StringList(args, "members").ToList(),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "extractValue" => CodeModelActions.ExtractValue(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "expression"),
-            RequireString(args, "name"),
-            RequireString(args, "kind"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "inlineMethod" => CodeModelActions.InlineMethod(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalInt(args, "column") ?? 1,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "extractMethod" => CodeModelActions.ExtractMethod(
-            RequireString(args, "file"),
-            RequireInt(args, "startLine"),
-            RequireInt(args, "endLine"),
-            RequireString(args, "name"),
-            OptionalString(args, "accessibility") ?? "private",
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "applyCodeAction" => CodeModelActions.ApplyCodeAction(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "id"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "extractPartial" => CodeModelActions.ExtractPartial(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            StringList(args, "members").ToList(),
-            RequireString(args, "suffix"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "mergePartial" => CodeModelActions.MergePartial(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "organizeFile" => CodeModelActions.OrganizeFile(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "action"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "moveMember" => CodeModelActions.MoveMember(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalInt(args, "column") ?? 1,
-            RequireString(args, "toType"),
-            ParseCallerEdits(args),
-            OptionalBool(args, "toStatic") == true,
-            OptionalBool(args, "pullUp") == true,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "generateMembers" => CodeModelActions.GenerateMembers(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "kind"),
-            StringList(args, "members").ToList(),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "generateConstructor" => CodeModelActions.GenerateConstructor(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            StringList(args, "members").ToList(),
-            OptionalString(args, "accessibility") ?? "public",
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "implementMembers" => CodeModelActions.ImplementMembers(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "mode"),
-            StringList(args, "members").ToList(),
-            OptionalBool(args, "explicit") == true,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "addType" => CodeModelActions.AddType(
-            RequireString(args, "anchorFile"),
-            RequireString(args, "declaration"),
-            StringList(args, "usings").ToList(),
-            OptionalString(args, "namespaceName"),
-            OptionalString(args, "summary"),
-            StringList(args, "attributes").ToList(),
-            OptionalBool(args, "withTests") == true,
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "addInterfaceMember" => CodeModelActions.AddInterfaceMember(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "declaration"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "changeSignature" => CodeModelActions.ChangeSignature(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalInt(args, "column") ?? 1,
-            ParseNewParameters(args),
-            ParseDocUpdates(args),
-            new HeaderChange { ReturnType = OptionalString(args, "returnType"), Accessibility = OptionalString(args, "accessibility") },
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "addMethod" => CodeModelActions.AddMethod(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "newMethodText"),
-            OptionalInt(args, "afterLine"),
-            ParseDocUpdates(args),
-            false,
-            ParseMemberSpecs(args),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "addOverload" => CodeModelActions.AddMethod(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "newMethodText"),
-            null,
-            ParseDocUpdates(args),
-            true,
-            ParseMemberSpecs(args),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "deleteMember" => CodeModelActions.DeleteMember(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalInt(args, "column") ?? 1,
-            ParseCallerEdits(args),
-            StringList(args, "deleteTests").ToList(),
-            OptionalBool(args, "confirm") == true,
-            OptionalString(args, "planHash")),
-        "deleteType" => CodeModelActions.DeleteType(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            OptionalInt(args, "column") ?? 1,
-            ParseCallerEdits(args),
-            StringList(args, "deleteTests").ToList(),
-            OptionalBool(args, "deleteFile") == true,
-            OptionalBool(args, "confirm") == true,
-            OptionalString(args, "planHash")),
         "listUnused" => CodeModelActions.ListUnused(OptionalString(args, "project"), OptionalBool(args, "includePublic") == true),
-        "renameNamespace" => CodeModelActions.RenameNamespace(
-            RequireString(args, "oldNamespace"),
-            RequireString(args, "newNamespace"),
-            OptionalBool(args, "moveFiles") == true,
-            ParseCallerEdits(args),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "moveType" => CodeModelActions.MoveType(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "newNamespace"),
-            OptionalBool(args, "moveFiles") == true,
-            ParseCallerEdits(args),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "addMember" => CodeModelActions.AddMember(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            ParseMemberSpecs(args),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "editMember" => CodeModelActions.EditMember(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            ParseMemberEdit(args),
-            ParseCallerEdits(args),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "tddAddTest" => CodeModelActions.TddAddTest(
-            RequireString(args, "testFile"),
-            RequireInt(args, "testLine"),
-            RequireString(args, "testMethodText"),
-            RequireString(args, "methodFile"),
-            RequireInt(args, "methodLine"),
-            RequireString(args, "methodText"),
-            ParseDocUpdates(args),
-            ParseMemberSpecs(args),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
-        "tddUpdateTest" => CodeModelActions.TddUpdateTest(
-            RequireString(args, "file"),
-            RequireInt(args, "line"),
-            RequireString(args, "newBody"),
-            OptionalString(args, "targetFile"),
-            OptionalInt(args, "targetLine"),
-            OptionalBool(args, "confirm") == true, OptionalString(args, "planHash")),
         "projectProperties" => ProjectProperties(RequireString(args, "project"), RequireStringArray(args, "names")),
         "addProjectItem" => AddProjectItem(
             RequireString(args, "project"),
