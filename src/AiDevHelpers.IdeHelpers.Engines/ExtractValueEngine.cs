@@ -100,11 +100,6 @@ internal static class ExtractValueEngine
         plan.Files.Add(document.FilePath ?? file);
         plan.Warnings.Add(Strings.Format("ExtractValueDone", kind, name));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 }

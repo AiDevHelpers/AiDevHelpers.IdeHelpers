@@ -145,12 +145,7 @@ internal static class ExtractMethodEngine
         plan.Files.Add(document.FilePath ?? file);
         plan.Warnings.Add(Strings.Format("ExtractDone", name, parameters.Length == 0 ? "none" : parameters));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static string lineOf(SourceText text, int line) => text.Lines[line - 1].ToString().TrimEnd('\r', '\n');

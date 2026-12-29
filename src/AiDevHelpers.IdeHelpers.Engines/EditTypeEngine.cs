@@ -29,20 +29,12 @@ internal static class EditTypeEngine
         attributesAdd ??= Array.Empty<string>();
         attributesRemove ??= Array.Empty<string>();
         var plan = new MethodEditPlan();
-        var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault();
-        var document = documentId is null ? null : solution.GetDocument(documentId);
-        if (document is null)
+        if (await EditDocument.LoadAsync(solution, file, line, plan).ConfigureAwait(false) is not { } loaded)
         {
-            plan.Reasons.Add(Strings.Format("NoRoslynDocumentFor", file));
             return plan;
         }
 
-        var text = await document.GetTextAsync().ConfigureAwait(false);
-        if (line < 1 || line > text.Lines.Count)
-        {
-            plan.Reasons.Add(Strings.Format("LineOutOfRange", line, file));
-            return plan;
-        }
+        var (documentId, document, text) = loaded;
 
         var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
         var model = await document.GetSemanticModelAsync().ConfigureAwait(false);
@@ -148,10 +140,7 @@ internal static class EditTypeEngine
         }
 
         var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
-        foreach (var id in changes.Keys)
-        {
-            edited = await EditChecks.FormatFileAsync(edited, id, plan).ConfigureAwait(false);
-        }
+        edited = await EditChecks.FormatFilesAsync(edited, changes.Keys, plan).ConfigureAwait(false);
 
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys.Concat(references.Select(r => r.DocumentId)), plan).ConfigureAwait(false);
         foreach (var id in changes.Keys)
@@ -161,12 +150,7 @@ internal static class EditTypeEngine
 
         plan.SignatureChanged = newModifiers is not null && !oldModifiers.SequenceEqual(newModifiers);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // The part's header rewritten: modifiers, keyword, name, type parameters, base list and constraints. Attributes and the body are kept.

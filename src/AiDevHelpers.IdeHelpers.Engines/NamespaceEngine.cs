@@ -209,12 +209,7 @@ internal static class NamespaceEngine
 
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys, plan).ConfigureAwait(false);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     internal static void Add(Dictionary<DocumentId, List<TextChange>> changes, DocumentId id, TextChange change)

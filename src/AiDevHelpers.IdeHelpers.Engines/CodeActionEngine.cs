@@ -55,12 +55,7 @@ internal static class CodeActionEngine
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, new[] { documentId }, plan).ConfigureAwait(false);
         plan.Files.Add(solution.GetDocument(documentId)!.FilePath ?? "");
         plan.Warnings.Add(Strings.Format("CodeActionAdded", chosen.Namespace, chosen.Name));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static async Task<List<Candidate>> CandidatesAsync(Solution solution, string file, int line)

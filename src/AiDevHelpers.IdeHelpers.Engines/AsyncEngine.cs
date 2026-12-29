@@ -27,20 +27,12 @@ internal static class AsyncEngine
             return plan;
         }
 
-        var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault();
-        var document = documentId is null ? null : solution.GetDocument(documentId);
-        if (document is null)
+        if (await EditDocument.LoadAsync(solution, file, line, plan).ConfigureAwait(false) is not { } loaded)
         {
-            plan.Reasons.Add(Strings.Format("NoRoslynDocumentFor", file));
             return plan;
         }
 
-        var text = await document.GetTextAsync().ConfigureAwait(false);
-        if (line < 1 || line > text.Lines.Count)
-        {
-            plan.Reasons.Add(Strings.Format("LineOutOfRange", line, file));
-            return plan;
-        }
+        var (documentId, document, text) = loaded;
 
         var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
         var model = await document.GetSemanticModelAsync().ConfigureAwait(false);
@@ -139,21 +131,13 @@ internal static class AsyncEngine
         }
 
         var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
-        foreach (var id in changes.Keys)
-        {
-            edited = await EditChecks.FormatFileAsync(edited, id, plan).ConfigureAwait(false);
-        }
+        edited = await EditChecks.FormatFilesAsync(edited, changes.Keys, plan).ConfigureAwait(false);
 
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys, plan).ConfigureAwait(false);
         plan.Files.AddRange(changes.Keys.Select(id => solution.GetDocument(id)!.FilePath ?? id.ToString()));
         plan.Warnings.Add(Strings.Format("AsyncDone", symbol.Name, seen.Count, suffix ? newName : symbol.Name));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static bool Eligible(IMethodSymbol symbol) =>

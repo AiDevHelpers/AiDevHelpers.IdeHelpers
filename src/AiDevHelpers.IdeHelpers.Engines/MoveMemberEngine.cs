@@ -167,22 +167,14 @@ internal static class MoveMemberEngine
         Add(target.DocumentId, new TextChange(declaration.FullSpan, ""));
 
         var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
-        foreach (var id in changes.Keys)
-        {
-            edited = await EditChecks.FormatFileAsync(edited, id, plan).ConfigureAwait(false);
-        }
+        edited = await EditChecks.FormatFilesAsync(edited, changes.Keys, plan).ConfigureAwait(false);
 
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys.Concat(references.Select(r => r.DocumentId)), plan).ConfigureAwait(false);
         plan.Files.AddRange(changes.Keys.Select(id => solution.GetDocument(id)!.FilePath ?? id.ToString()));
         plan.Tests.AddRange(await TestDiscovery.FindDirectAsync(solution, references).ConfigureAwait(false));
         plan.Warnings.Add(Strings.Format("MoveDone", symbol.Name, source.Name, destination.Name));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // The one source type with this name, or with this display name (for a namespace-qualified name). Several matches are refused.

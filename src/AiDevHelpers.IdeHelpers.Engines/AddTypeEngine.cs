@@ -164,18 +164,10 @@ internal static class AddTypeEngine
             plan.Files.Add(testPath);
         }
 
-        foreach (var id in added)
-        {
-            edited = await EditChecks.FormatFileAsync(edited, id, plan).ConfigureAwait(false);
-        }
+        edited = await EditChecks.FormatFilesAsync(edited, added, plan).ConfigureAwait(false);
 
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, added, plan).ConfigureAwait(false);
         plan.Warnings.Add(Strings.Get("AddTypeFileNew"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 }

@@ -98,12 +98,7 @@ internal static partial class ConvertEngine
             await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys, plan).ConfigureAwait(false);
             plan.Files.AddRange(changes.Keys.Select(id => solution.GetDocument(id)!.FilePath ?? id.ToString()));
             plan.Warnings.Add(Strings.Format("ConvertPropertyToMethodDone", property.Name, refs.Count));
-            if (!plan.Refused)
-            {
-                plan.Result = edited;
-            }
-
-            return plan;
+            return plan.Complete(edited);
         }
 
         return await MethodToPropertyAsync(solution, documentId, document, model, node, plan).ConfigureAwait(false);
@@ -199,11 +194,6 @@ internal static partial class ConvertEngine
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys, plan).ConfigureAwait(false);
         plan.Files.AddRange(changes.Keys.Select(id => solution.GetDocument(id)!.FilePath ?? id.ToString()));
         plan.Warnings.Add(Strings.Format("ConvertMethodToPropertyDone", symbol.Name, references.Count));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 }

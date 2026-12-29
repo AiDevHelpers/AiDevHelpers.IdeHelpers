@@ -21,20 +21,12 @@ internal static class ImplementMembersEngine
     public static async Task<MethodEditPlan> PlanAsync(Solution solution, string file, int line, string mode, IReadOnlyList<string> names, bool explicitImplementation)
     {
         var plan = new MethodEditPlan();
-        var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault();
-        var document = documentId is null ? null : solution.GetDocument(documentId);
-        if (document is null)
+        if (await EditDocument.LoadAsync(solution, file, line, plan).ConfigureAwait(false) is not { } loaded)
         {
-            plan.Reasons.Add(Strings.Format("NoRoslynDocumentFor", file));
             return plan;
         }
 
-        var text = await document.GetTextAsync().ConfigureAwait(false);
-        if (line < 1 || line > text.Lines.Count)
-        {
-            plan.Reasons.Add(Strings.Format("LineOutOfRange", line, file));
-            return plan;
-        }
+        var (documentId, document, text) = loaded;
 
         var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
         var model = await document.GetSemanticModelAsync().ConfigureAwait(false);
@@ -130,12 +122,7 @@ internal static class ImplementMembersEngine
         plan.Files.Add(document.FilePath ?? file);
         plan.Warnings.Add(Strings.Format("ImplementStubs", string.Join(", ", stubs.Select(NameOfStub))));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // The virtual or abstract member of a base class with this name, nearest first. Sealed or non-virtual members are not overridable.

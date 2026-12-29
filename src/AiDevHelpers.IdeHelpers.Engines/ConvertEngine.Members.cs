@@ -79,21 +79,13 @@ internal static partial class ConvertEngine
 
         Add(documentId, new TextChange(field.FullSpan, property + eol));
         var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
-        foreach (var id in changes.Keys)
-        {
-            edited = await EditChecks.FormatFileAsync(edited, id, plan).ConfigureAwait(false);
-        }
+        edited = await EditChecks.FormatFilesAsync(edited, changes.Keys, plan).ConfigureAwait(false);
 
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys, plan).ConfigureAwait(false);
         plan.Files.AddRange(changes.Keys.Select(id => solution.GetDocument(id)!.FilePath ?? id.ToString()));
         plan.Warnings.Add(Strings.Format("ConvertFieldDone", name, propertyName, references.Count));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static async Task<MethodEditPlan> NullGuardsAsync(Solution solution, DocumentId documentId, Document document, SourceText text, SyntaxNode? node, string eol, MethodEditPlan plan)
@@ -136,11 +128,6 @@ internal static partial class ConvertEngine
         plan.Files.Add(document.FilePath ?? "");
         plan.Warnings.Add(Strings.Format("ConvertGuardsDone", string.Join(", ", guards)));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 }

@@ -162,12 +162,7 @@ internal static class MemberEditEngine
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, touched, plan).ConfigureAwait(false);
         plan.Method = await LocateMemberAsync(edited, documentId, symbol.ContainingType, finalName).ConfigureAwait(false);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // Changes other code can feel. Attributes, the summary and the backing of a property are invisible to its users.
@@ -229,12 +224,7 @@ internal static class MemberEditEngine
         plan.SignatureChanged = changed;
         plan.Tests.AddRange(await TestDiscovery.FindDirectAsync(solution, references).ConfigureAwait(false));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // What users of an indexer, event, event field or delegate depend on: its kind, access, type and parameters or name.

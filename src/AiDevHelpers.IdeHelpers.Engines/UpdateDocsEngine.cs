@@ -68,11 +68,6 @@ internal static class UpdateDocsEngine
         plan.Files.Add(document.FilePath ?? file);
         plan.DocsUpdated = true;
         plan.Warnings.Add(Strings.Get("UpdateDocsDone"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 }

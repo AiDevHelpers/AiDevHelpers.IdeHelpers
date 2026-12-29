@@ -28,6 +28,17 @@ internal static class EditChecks
         public DiagnosticSeverity Severity { get; set; }
     }
 
+    /// <summary>Formats each changed file, one after another.</summary>
+    public static async Task<Solution> FormatFilesAsync(Solution solution, IEnumerable<DocumentId> ids, MethodEditPlan plan)
+    {
+        foreach (var id in ids)
+        {
+            solution = await FormatFileAsync(solution, id, plan).ConfigureAwait(false);
+        }
+
+        return solution;
+    }
+
     /// <summary>Formats the whole document with the project's formatting options and editorconfig. Sets <c>plan.Formatted</c> when the text changed.</summary>
     public static async Task<Solution> FormatFileAsync(Solution solution, DocumentId id, MethodEditPlan plan)
     {

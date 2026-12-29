@@ -54,12 +54,7 @@ internal static partial class ConvertEngine
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, new[] { documentId }, plan).ConfigureAwait(false);
         plan.Files.Add(document.FilePath ?? "");
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // "var x = e;" becomes the explicit type of e, or an explicit type whose initializer has exactly that type becomes "var". Anything
@@ -112,12 +107,7 @@ internal static partial class ConvertEngine
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, new[] { documentId }, plan).ConfigureAwait(false);
         plan.Files.Add(document.FilePath ?? "");
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static async Task<MethodEditPlan> ApplyAndCheckAsync(Solution solution, DocumentId documentId, Document document, TextChange change, MethodEditPlan plan)
@@ -128,12 +118,7 @@ internal static partial class ConvertEngine
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, new[] { documentId }, plan).ConfigureAwait(false);
         plan.Files.Add(document.FilePath ?? "");
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // "a" + x + "b" becomes $"a{x}b". Every operand must be a string literal or of type string; braces in literal text are doubled.
@@ -275,11 +260,6 @@ internal static partial class ConvertEngine
         plan.Files.Add(document.FilePath ?? "");
         plan.Warnings.Add(Strings.Format("ConvertFileDone", changes.Count, skipped));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 }

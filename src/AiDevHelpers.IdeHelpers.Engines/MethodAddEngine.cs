@@ -26,20 +26,12 @@ internal static class MethodAddEngine
             return await AddLocalFunctionAsync(solution, file, line, newMethodText, baseline, plan).ConfigureAwait(false);
         }
 
-        var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault();
-        var document = documentId is null ? null : solution.GetDocument(documentId);
-        if (document is null)
+        if (await EditDocument.LoadAsync(solution, file, line, plan).ConfigureAwait(false) is not { } loaded)
         {
-            plan.Reasons.Add(Strings.Format("NoRoslynDocumentFor", file));
             return plan;
         }
 
-        var text = await document.GetTextAsync().ConfigureAwait(false);
-        if (line < 1 || line > text.Lines.Count)
-        {
-            plan.Reasons.Add(Strings.Format("LineOutOfRange", line, file));
-            return plan;
-        }
+        var (documentId, document, text) = loaded;
 
         var parsed = SyntaxFactory.ParseMemberDeclaration(newMethodText) as BaseMethodDeclarationSyntax;
         if (parsed is null || parsed.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
@@ -147,12 +139,7 @@ internal static class MethodAddEngine
             .ConfigureAwait(false);
         plan.Added = TestDiscovery.TargetFor(newSymbol, document, plan.InsertedAtLine);
 
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     // A line inside a method or local function body: the new text is a local function, added after the statement on that line.
@@ -221,12 +208,7 @@ internal static class MethodAddEngine
         plan.Files.Add(document.FilePath ?? file);
         plan.Warnings.Add(Strings.Format("LocalFunctionAdded", name));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     internal static int CountLines(string text) => text.Count(c => c == '\n');

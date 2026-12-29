@@ -20,20 +20,12 @@ internal static class OrganizeFileEngine
     public static async Task<MethodEditPlan> PlanAsync(Solution solution, string file, int line, string action)
     {
         var plan = new MethodEditPlan();
-        var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault();
-        var document = documentId is null ? null : solution.GetDocument(documentId);
-        if (document is null)
+        if (await EditDocument.LoadAsync(solution, file, line, plan).ConfigureAwait(false) is not { } loaded)
         {
-            plan.Reasons.Add(Strings.Format("NoRoslynDocumentFor", file));
             return plan;
         }
 
-        var text = await document.GetTextAsync().ConfigureAwait(false);
-        if (line < 1 || line > text.Lines.Count)
-        {
-            plan.Reasons.Add(Strings.Format("LineOutOfRange", line, file));
-            return plan;
-        }
+        var (documentId, document, text) = loaded;
 
         var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
         var types = root!.DescendantNodes().OfType<TypeDeclarationSyntax>().Where(t => t.Parent is NamespaceDeclarationSyntax or CompilationUnitSyntax or FileScopedNamespaceDeclarationSyntax).ToList();
@@ -118,12 +110,7 @@ internal static class OrganizeFileEngine
         plan.Files.Add(document.FilePath ?? "");
         plan.Files.Add(path);
         plan.Warnings.Add(Strings.Format("OrganizeSplitDone", type.Identifier.ValueText, path));
-        if (!plan.Refused)
-        {
-            plan.Result = edited;
-        }
-
-        return plan;
+        return plan.Complete(edited);
     }
 
     private static MethodEditPlan RenameFile(Solution solution, Document document, List<TypeDeclarationSyntax> types, MethodEditPlan plan)
