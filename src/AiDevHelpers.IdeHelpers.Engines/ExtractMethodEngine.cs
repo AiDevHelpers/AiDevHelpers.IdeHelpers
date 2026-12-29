@@ -42,6 +42,8 @@ internal static class ExtractMethodEngine
         var endPos = text.Lines[endLine - 1].End;
         var statements = root!.DescendantNodes().OfType<StatementSyntax>()
             .Where(s => s.Parent is BlockSyntax && s.SpanStart >= startPos && s.Span.End <= endPos).ToList();
+        // Statements nested in a selected one move with it.
+        statements = statements.Where(s => !statements.Any(outer => outer != s && outer.Span.Contains(s.Span))).ToList();
         if (statements.Count == 0)
         {
             plan.Reasons.Add(Strings.Get("ExtractNoStatements"));
@@ -57,6 +59,13 @@ internal static class ExtractMethodEngine
 
         var first = statements[0];
         var last = statements[statements.Count - 1];
+        // The lines are replaced whole, so they may hold no code of another statement.
+        if (root.DescendantTokens().Any(t => (t.SpanStart >= startPos && t.SpanStart < first.SpanStart) || (t.SpanStart >= last.Span.End && t.SpanStart < endPos)))
+        {
+            plan.Reasons.Add(Strings.Get("ExtractNotWholeStatements"));
+            return plan;
+        }
+
         var jumps = statements.SelectMany(s => s.DescendantNodesAndSelf()).Any(n => n is ReturnStatementSyntax or YieldStatementSyntax or BreakStatementSyntax or ContinueStatementSyntax);
         if (jumps)
         {

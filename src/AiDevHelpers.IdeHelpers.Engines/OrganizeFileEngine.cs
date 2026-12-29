@@ -136,7 +136,7 @@ internal static class OrganizeFileEngine
             return plan;
         }
 
-        plan.FileMoves.Add(new FileMove(from, to, document.Project.Name));
+        plan.FileMoves.Add(new FileMove(from, to, document.Project.FilePath));
         plan.Result = solution;
         plan.Files.Add(to);
         plan.Warnings.Add(Strings.Format("OrganizeRenamed", from, to));
