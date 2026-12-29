@@ -18,41 +18,6 @@ namespace AiDevHelpers.IdeHelpers.Vs;
 // Open documents, search, replace and formatting.
 public sealed partial class IdeActions
 {
-    // Makes one file use a single line-ending style before the IDE opens it, so VS does not ask whether to normalize.
-    // The dominant style wins; a BOM is kept. Only files the caller is about to write to are passed here.
-    private static void NormalizeLineEndings(string path)
-    {
-        var bytes = File.ReadAllBytes(path);
-        var hasBom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-        var text = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetString(bytes, hasBom ? 3 : 0, bytes.Length - (hasBom ? 3 : 0));
-        var crlf = 0;
-        var lf = 0;
-        for (var i = 0; i < text.Length; i++)
-        {
-            if (text[i] != '\n')
-            {
-                continue;
-            }
-
-            if (i > 0 && text[i - 1] == '\r')
-            {
-                crlf++;
-            }
-            else
-            {
-                lf++;
-            }
-        }
-
-        if (crlf == 0 || lf == 0)
-        {
-            return; // already one style (or no line breaks)
-        }
-
-        var normalized = (crlf >= lf ? text.Replace("\r\n", "\n").Replace("\n", "\r\n") : text.Replace("\r\n", "\n"));
-        File.WriteAllText(path, normalized, new UTF8Encoding(encoderShouldEmitUTF8Identifier: hasBom));
-    }
-
     // Formats every C# file under the solution folder through the IDE: each file is opened, formatted and saved. The
     // files are found on disk, so ones that belong to no project are formatted too.
     private object FormatSolution()
@@ -72,7 +37,7 @@ public sealed partial class IdeActions
                 continue;
             }
 
-            NormalizeLineEndings(path);
+            FileEditEngine.NormalizeLineEndings(path);
             dte.ItemOperations.OpenFile(path);
             var window = dte.ActiveDocument;
             if (window is null || !string.Equals(window.FullName, path, StringComparison.OrdinalIgnoreCase))
@@ -237,7 +202,17 @@ public sealed partial class IdeActions
         var targets = new List<(string File, int Count)>();
         foreach (var file in SearchScopeFiles(scope, projectName).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var count = SearchFile(file, regex).Count;
+            int count;
+            try
+            {
+                count = FileEditEngine.CountMatches(file, regex);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                skipped.Add(new { file, reason = ex.Message });
+                continue;
+            }
+
             if (count == 0)
             {
                 continue;
@@ -377,26 +352,14 @@ public sealed partial class IdeActions
 
     private static List<(int Line, string Text)> SearchFile(string path, Regex regex)
     {
-        var hits = new List<(int Line, string Text)>();
-        string[] lines;
         try
         {
-            lines = File.ReadAllLines(path);
+            return FileEditEngine.Search(path, regex);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return hits;
+            return new List<(int Line, string Text)>();
         }
-
-        for (var i = 0; i < lines.Length; i++)
-        {
-            if (regex.IsMatch(lines[i]))
-            {
-                hits.Add((i + 1, lines[i]));
-            }
-        }
-
-        return hits;
     }
 
     private IEnumerable<string> SearchScopeFiles(string scope, string? projectName)

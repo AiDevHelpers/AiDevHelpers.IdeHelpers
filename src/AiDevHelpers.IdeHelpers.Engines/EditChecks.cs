@@ -61,7 +61,17 @@ internal static class EditChecks
             plan.Formatted = true;
         }
 
-        return solution.WithDocumentText(id, finalText);
+        // Copies of a linked or multi-targeted file that held the same text take the same formatting.
+        var formattedSolution = solution.WithDocumentText(id, finalText);
+        foreach (var other in document.FilePath is null ? ImmutableArray<DocumentId>.Empty : solution.GetDocumentIdsWithFilePath(document.FilePath))
+        {
+            if (other != id && (await solution.GetDocument(other)!.GetTextAsync().ConfigureAwait(false)).ContentEquals(before))
+            {
+                formattedSolution = formattedSolution.WithDocumentText(other, finalText);
+            }
+        }
+
+        return formattedSolution;
     }
 
     /// <summary>

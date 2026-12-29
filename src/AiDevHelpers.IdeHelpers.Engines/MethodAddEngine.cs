@@ -120,7 +120,8 @@ internal static class MethodAddEngine
         }
 
         var block = BuildBlock(docLines, newMethodText, memberIndent, eol);
-        var edited = solution.WithDocumentText(documentId!, text.WithChanges(new TextChange(new TextSpan(insertAt, 0), before + block + suffix)));
+        var changes = new Dictionary<DocumentId, List<TextChange>> { [documentId!] = new() { new TextChange(new TextSpan(insertAt, 0), before + block + suffix) } };
+        var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
         plan.DocsUpdated = docLines.Count > 0;
         plan.Files.Add(document.FilePath ?? file);
         plan.InsertedAtLine = text.Lines.GetLineFromPosition(Math.Min(insertAt, text.Length)).LineNumber + 1 + CountLines(before) + docLines.Count;

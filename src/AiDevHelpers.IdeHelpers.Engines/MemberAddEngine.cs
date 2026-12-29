@@ -108,7 +108,8 @@ internal static class MemberAddEngine
 
         var block = string.Join(eol, lines.Select(l => l.Length == 0 ? "" : indent + l));
         var inserted = before + block + suffix;
-        var edited = solution.WithDocumentText(documentId!, text.WithChanges(new TextChange(new TextSpan(insertAt, 0), inserted)));
+        var changes = new Dictionary<DocumentId, List<TextChange>> { [documentId!] = new() { new TextChange(new TextSpan(insertAt, 0), inserted) } };
+        var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
         plan.Files.Add(document.FilePath ?? file);
         plan.InsertedAtLine = text.Lines.GetLineFromPosition(Math.Min(insertAt, text.Length)).LineNumber + 1 + MethodAddEngine.CountLines(before);
         plan.InsertedLines = MethodAddEngine.CountLines(inserted);
@@ -143,6 +144,7 @@ internal static class MemberAddEngine
             return lines;
         }
 
+        summary = DocText.Escape(summary!);
         var raw = found.ToFullString();
         var prefix = raw.Length > 3 && raw[3] == ' ' ? "/// " : "///";
         if (Regex.IsMatch(raw, @"<summary>\s*\r?\n"))

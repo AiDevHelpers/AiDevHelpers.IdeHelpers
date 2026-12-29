@@ -48,7 +48,7 @@ internal static class ExtractInterfaceEngine
         }
 
         var path = Path.Combine(Path.GetDirectoryName(document.FilePath ?? "") ?? "", "I" + interfaceName + ".cs");
-        if (solution.GetDocumentIdsWithFilePath(path).Length > 0 || symbol.AllInterfaces.Any(i => i.Name == interfaceName))
+        if (solution.GetDocumentIdsWithFilePath(path).Length > 0 || symbol.AllInterfaces.Any(i => i.Name == "I" + interfaceName))
         {
             plan.Reasons.Add(Strings.Format("ExtractInterfaceExists", interfaceName));
             return plan;

@@ -402,7 +402,7 @@ internal static class MethodDocUpdater
     {
         Kind = block.Kind,
         Name = name ?? block.Name,
-        Inner = text,
+        Inner = DocText.Escape(text),
         Multiline = multiline || text.Contains('\n'),
     };
 

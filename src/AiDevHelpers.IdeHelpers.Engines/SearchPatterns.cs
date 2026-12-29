@@ -10,5 +10,5 @@ internal static class SearchPatterns
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(2);
 
     public static Regex Build(string pattern, bool matchCase, bool useRegex) =>
-        new(useRegex ? pattern : Regex.Escape(pattern), matchCase ? RegexOptions.None : RegexOptions.IgnoreCase, MatchTimeout);
+        new(useRegex ? pattern : Regex.Escape(pattern), RegexOptions.Multiline | (matchCase ? RegexOptions.None : RegexOptions.IgnoreCase), MatchTimeout);
 }

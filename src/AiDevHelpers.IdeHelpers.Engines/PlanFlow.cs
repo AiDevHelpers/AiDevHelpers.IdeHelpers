@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 
 namespace AiDevHelpers.IdeHelpers.Engines;
@@ -33,28 +36,17 @@ internal static class PlanFlow
             planned.Warnings.Add(Strings.Format("LogicalDivergent", path));
         }
 
-        if (planned.Result is { } changed)
+        // Comparing and hashing whole files stays off the caller's (UI) thread.
+        planned.Hash = await Task.Run(async () =>
         {
-            var count = 0;
-            foreach (var documentId in changed.GetChanges(current).GetProjectChanges().SelectMany(p => p.GetChangedDocuments()))
+            if (planned.Result is { } changed)
             {
-                if (count++ >= UnifiedDiff.MaxFiles)
-                {
-                    planned.Diffs.Add(Strings.Format("DiffFilesTruncated", UnifiedDiff.MaxFiles));
-                    break;
-                }
-
-                var before = await current.GetDocument(documentId)!.GetTextAsync().ConfigureAwait(true);
-                var after = await changed.GetDocument(documentId)!.GetTextAsync().ConfigureAwait(true);
-                var path = changed.GetDocument(documentId)!.FilePath ?? documentId.ToString();
-                if (UnifiedDiff.Of(path, before.ToString(), after.ToString()) is { } diff)
-                {
-                    planned.Diffs.Add(diff);
-                }
+                await AddDiffsAsync(current, changed, planned).ConfigureAwait(false);
             }
-        }
 
-        planned.Hash = await PlanHash.ComputeAsync(current, planned.Result).ConfigureAwait(true);
+            return await PlanHash.ComputeAsync(current, planned.Result).ConfigureAwait(false);
+        }).ConfigureAwait(true);
+
         if (confirm && expectedHash is not null && !PlanHash.Matches(expectedHash, planned.Hash))
         {
             planned.Reasons.Add(Strings.Get("PlanHashChanged"));
@@ -70,5 +62,33 @@ internal static class PlanFlow
         // Files move on disk only after the text changes are in, and only when the plan asked for it.
         var (moved, deleted) = afterApply(planned);
         return new { planned = false, applied = true, check = planned.ToReply(), moved, deleted };
+    }
+
+    private static async Task AddDiffsAsync(Solution before, Solution after, MethodEditPlan plan)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in PlanHash.ChangedIds(before, after))
+        {
+            var oldDocument = before.GetDocument(id);
+            var newDocument = after.GetDocument(id);
+            var path = newDocument?.FilePath ?? oldDocument?.FilePath ?? id.ToString();
+            if (!seen.Add(path))
+            {
+                continue; // a linked file is one file
+            }
+
+            if (seen.Count > UnifiedDiff.MaxFiles)
+            {
+                plan.Diffs.Add(Strings.Format("DiffFilesTruncated", UnifiedDiff.MaxFiles));
+                return;
+            }
+
+            var oldText = oldDocument is null ? "" : (await oldDocument.GetTextAsync().ConfigureAwait(false)).ToString();
+            var newText = newDocument is null ? "" : (await newDocument.GetTextAsync().ConfigureAwait(false)).ToString();
+            if (UnifiedDiff.Of(path, oldText, newText) is { } diff)
+            {
+                plan.Diffs.Add(diff);
+            }
+        }
     }
 }
