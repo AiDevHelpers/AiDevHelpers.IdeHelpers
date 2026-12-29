@@ -308,7 +308,7 @@ internal static class CallSiteRewriter
         argument.RefKindKeyword.IsKind(SyntaxKind.None) ? "" : argument.RefKindKeyword.ValueText + " ";
 
     // Literals, names and defaults cannot change anything when dropped; anything else is refused.
-    private static bool IsSideEffectFree(ExpressionSyntax expression) =>
+    internal static bool IsSideEffectFree(ExpressionSyntax expression) =>
         expression is LiteralExpressionSyntax or IdentifierNameSyntax or DefaultExpressionSyntax or ThisExpressionSyntax
         || expression is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or IdentifierNameSyntax };
 
