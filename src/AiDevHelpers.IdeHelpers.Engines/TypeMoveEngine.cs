@@ -170,12 +170,19 @@ internal static class TypeMoveEngine
 
         // 4. Usings of the old namespace that nothing in the file needs any more.
         var removals = new Dictionary<DocumentId, TextChange>();
+        var mentions = new List<(DocumentId Id, SyntaxNode Root, Document Document)>();
         foreach (var project in solution.Projects)
         {
-            foreach (var other in project.Documents.Where(d => !declaringDocuments.Contains(d.Id)))
+            // One pass reads each document: its usings here, its strings below.
+            foreach (var other in project.Documents)
             {
                 var otherRoot = await other.GetSyntaxRootAsync().ConfigureAwait(false);
-                if (otherRoot is not CompilationUnitSyntax unit || !unit.Usings.Any(u => u.Alias is null && Regex.Replace(u.Name!.ToString(), @"\s+", "") == oldNamespace))
+                if (otherRoot is not null)
+                {
+                    mentions.Add((other.Id, otherRoot, other));
+                }
+
+                if (declaringDocuments.Contains(other.Id) || otherRoot is not CompilationUnitSyntax unit || !unit.Usings.Any(u => u.Alias is null && Regex.Replace(u.Name!.ToString(), @"\s+", "") == oldNamespace))
                 {
                     continue;
                 }
@@ -193,7 +200,7 @@ internal static class TypeMoveEngine
             var target = solution.GetDocument(pair.Key)!;
             var targetText = await target.GetTextAsync().ConfigureAwait(false);
             var targetRoot = await target.GetSyntaxRootAsync().ConfigureAwait(false);
-            var eol = targetText.ToString().Contains("\r\n") ? "\r\n" : "\n";
+            var eol = targetText.Eol();
             if (UsingBlock(targetRoot!, targetText, pair.Value, eol) is { } add)
             {
                 NamespaceEngine.Add(changes, pair.Key, add);
@@ -206,10 +213,9 @@ internal static class TypeMoveEngine
         }
 
         // 6. Strings, folder convention, then apply and check.
-        foreach (var other in solution.Projects.SelectMany(p => p.Documents))
+        foreach (var (_, otherRoot, other) in mentions)
         {
-            var otherRoot = await other.GetSyntaxRootAsync().ConfigureAwait(false);
-            if (otherRoot is not null && plan.StringMentions.Count < 50)
+            if (plan.StringMentions.Count < 50)
             {
                 plan.StringMentions.AddRange(NamespaceUtil.StringMentions(other, otherRoot, oldNamespace + "." + symbol.Name).Take(50 - plan.StringMentions.Count));
             }

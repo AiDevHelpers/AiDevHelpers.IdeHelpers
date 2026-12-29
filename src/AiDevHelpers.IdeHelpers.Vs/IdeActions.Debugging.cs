@@ -159,9 +159,13 @@ public sealed partial class IdeActions
     }
 
     // Values are evaluated now. Outside break mode they are reported as unavailable, not as errors.
+    private const int WatchBudgetMs = 10_000;
+
     private object ListWatches()
     {
         var breakMode = dte.Debugger.CurrentMode == dbgDebugMode.dbgBreakMode;
+        // Each evaluation holds the UI thread, so all of them share one time budget.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var items = _watches.Select(expression =>
         {
             if (!breakMode)
@@ -169,7 +173,13 @@ public sealed partial class IdeActions
                 return new { expression, valid = false, value = (string?)null, type = (string?)null, reason = (string?)Strings.Get("NotAtBreakpointReason") };
             }
 
-            var result = dte.Debugger.GetExpression(expression, false, 5000);
+            var remaining = WatchBudgetMs - (int)clock.ElapsedMilliseconds;
+            if (remaining <= 0)
+            {
+                return new { expression, valid = false, value = (string?)null, type = (string?)null, reason = (string?)Strings.Get("WatchTimeBudgetSpent") };
+            }
+
+            var result = dte.Debugger.GetExpression(expression, false, Math.Min(5000, remaining));
             return new { expression, valid = result.IsValidValue, value = (string?)result.Value, type = (string?)result.Type, reason = (string?)null };
         }).ToList();
 

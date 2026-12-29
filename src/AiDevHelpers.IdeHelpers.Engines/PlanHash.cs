@@ -22,15 +22,20 @@ internal static class PlanHash
         }
 
         var lines = new List<string>();
-        foreach (var changed in after.GetChanges(before).GetProjectChanges().SelectMany(p => p.GetChangedDocuments()).OrderBy(d => d.Id.ToString(), StringComparer.Ordinal))
+        foreach (var id in ChangedIds(before, after).OrderBy(d => d.Id.ToString(), StringComparer.Ordinal))
         {
-            var document = after.GetDocument(changed);
+            var document = after.GetDocument(id);
             var text = document is null ? "<removed>" : (await document.GetTextAsync().ConfigureAwait(false)).ToString();
-            lines.Add((document?.FilePath ?? changed.ToString()) + "\n" + text);
+            lines.Add((document?.FilePath ?? before.GetDocument(id)?.FilePath ?? id.ToString()) + "\n" + text);
         }
 
         return lines.Count == 0 ? null : Hash(string.Join("\u0001", lines));
     }
+
+    /// <summary>Every document the plan changes, adds or removes.</summary>
+    internal static IEnumerable<DocumentId> ChangedIds(Solution before, Solution after) =>
+        after.GetChanges(before).GetProjectChanges()
+            .SelectMany(p => p.GetChangedDocuments().Concat(p.GetAddedDocuments()).Concat(p.GetRemovedDocuments()));
 
     /// <summary>True when the fingerprint of a re-plan matches the one the user was shown.</summary>
     public static bool Matches(string? shown, string? replanned) => shown is not null && string.Equals(shown, replanned, StringComparison.Ordinal);

@@ -48,7 +48,7 @@ internal static class ExtractInterfaceEngine
         }
 
         var path = Path.Combine(Path.GetDirectoryName(document.FilePath ?? "") ?? "", "I" + interfaceName + ".cs");
-        if (solution.GetDocumentIdsWithFilePath(path).Length > 0 || symbol.AllInterfaces.Any(i => i.Name == interfaceName))
+        if (solution.GetDocumentIdsWithFilePath(path).Length > 0 || symbol.AllInterfaces.Any(i => i.Name == "I" + interfaceName))
         {
             plan.Reasons.Add(Strings.Format("ExtractInterfaceExists", interfaceName));
             return plan;
@@ -82,7 +82,7 @@ internal static class ExtractInterfaceEngine
         }
 
         var documentType = type;
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var usings = root.DescendantNodes().OfType<UsingDirectiveSyntax>().Select(u => u.WithoutTrivia().ToString()).Distinct().ToList();
         var ns = type.Parent is BaseNamespaceDeclarationSyntax nsDecl ? nsDecl.Name.ToString() : "";
         var body = new List<string> { "public interface I" + interfaceName, "{" };

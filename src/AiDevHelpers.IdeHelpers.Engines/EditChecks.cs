@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -14,6 +15,9 @@ namespace AiDevHelpers.IdeHelpers.Engines;
 internal static class EditChecks
 {
     private const int MaxReported = 50;
+
+    // Loading analyzers costs far more than one document's analysis, so a project snapshot keeps them.
+    private static readonly ConditionalWeakTable<Project, Task<CompilationWithAnalyzers?>> Analyzed = new();
 
     private sealed class Diag
     {
@@ -48,7 +52,7 @@ internal static class EditChecks
         var after = await formatted.GetTextAsync().ConfigureAwait(false);
 
         // The formatter writes the machine's line ending for every break it makes. Keep the file's own.
-        var eol = before.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = before.Eol();
         var normalized = after.ToString().Replace("\r\n", "\n");
         if (eol == "\r\n")
         {
@@ -61,7 +65,17 @@ internal static class EditChecks
             plan.Formatted = true;
         }
 
-        return solution.WithDocumentText(id, finalText);
+        // Copies of a linked or multi-targeted file that held the same text take the same formatting.
+        var formattedSolution = solution.WithDocumentText(id, finalText);
+        foreach (var other in document.FilePath is null ? ImmutableArray<DocumentId>.Empty : solution.GetDocumentIdsWithFilePath(document.FilePath))
+        {
+            if (other != id && (await solution.GetDocument(other)!.GetTextAsync().ConfigureAwait(false)).ContentEquals(before))
+            {
+                formattedSolution = formattedSolution.WithDocumentText(other, finalText);
+            }
+        }
+
+        return formattedSolution;
     }
 
     /// <summary>
@@ -108,6 +122,18 @@ internal static class EditChecks
         }
     }
 
+    private static async Task<CompilationWithAnalyzers?> LoadAnalyzersAsync(Project project)
+    {
+        var analyzers = project.AnalyzerReferences.SelectMany(r => r.GetAnalyzers(project.Language)).ToImmutableArray();
+        if (analyzers.Length == 0)
+        {
+            return null;
+        }
+
+        var compilation = await project.GetCompilationAsync().ConfigureAwait(false);
+        return compilation!.WithAnalyzers(analyzers, project.AnalyzerOptions);
+    }
+
     private static async Task<List<Diag>> DiagnosticsAsync(Document document, MethodEditPlan plan)
     {
         var list = new List<Diag>();
@@ -119,24 +145,21 @@ internal static class EditChecks
         }
 
         var all = new List<Diagnostic>(model.GetDiagnostics());
-        var project = document.Project;
-        var analyzers = project.AnalyzerReferences.SelectMany(r => r.GetAnalyzers(project.Language)).ToImmutableArray();
-        if (analyzers.Length > 0)
+        try
         {
-            try
+            var withAnalyzers = await Analyzed.GetValue(document.Project, LoadAnalyzersAsync).ConfigureAwait(false);
+            if (withAnalyzers is not null)
             {
-                var compilation = await project.GetCompilationAsync().ConfigureAwait(false);
-                var withAnalyzers = compilation!.WithAnalyzers(analyzers, project.AnalyzerOptions);
                 all.AddRange(await withAnalyzers.GetAnalyzerSyntaxDiagnosticsAsync(tree, default).ConfigureAwait(false));
                 all.AddRange(await withAnalyzers.GetAnalyzerSemanticDiagnosticsAsync(model, null, default).ConfigureAwait(false));
             }
-            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NotSupportedException)
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or NotSupportedException)
+        {
+            var note = Strings.Format("MethodEditAnalysisUnavailable", ex.Message);
+            if (!plan.Warnings.Contains(note))
             {
-                var note = Strings.Format("MethodEditAnalysisUnavailable", ex.Message);
-                if (!plan.Warnings.Contains(note))
-                {
-                    plan.Warnings.Add(note);
-                }
+                plan.Warnings.Add(note);
             }
         }
 

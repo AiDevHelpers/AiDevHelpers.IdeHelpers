@@ -252,7 +252,7 @@ internal static class MethodEditEngine
         // The XML doc comment follows the signature, in the layout it already has. Only when something changed or the caller asked.
         if (plan.SignatureChanged || docs?.NewSummary is not null || docs?.Items.Count > 0)
         {
-            var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+            var eol = text.Eol();
             var docResult = MethodDocUpdater.Update(methodNode, symbol, newSymbol, docs ?? new DocUpdates(), plan.SignatureChanged, eol);
             plan.Warnings.AddRange(docResult.Warnings);
             if (docResult.Missing.Count > 0)

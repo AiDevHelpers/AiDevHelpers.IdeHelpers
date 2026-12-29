@@ -78,7 +78,7 @@ internal static class MethodAddEngine
             return plan;
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var (insertAt, before, suffix, memberIndent) = FindInsertion(text, type, existing, afterLine, eol, plan);
         if (plan.Refused)
         {
@@ -120,7 +120,8 @@ internal static class MethodAddEngine
         }
 
         var block = BuildBlock(docLines, newMethodText, memberIndent, eol);
-        var edited = solution.WithDocumentText(documentId!, text.WithChanges(new TextChange(new TextSpan(insertAt, 0), before + block + suffix)));
+        var changes = new Dictionary<DocumentId, List<TextChange>> { [documentId!] = new() { new TextChange(new TextSpan(insertAt, 0), before + block + suffix) } };
+        var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
         plan.DocsUpdated = docLines.Count > 0;
         plan.Files.Add(document.FilePath ?? file);
         plan.InsertedAtLine = text.Lines.GetLineFromPosition(Math.Min(insertAt, text.Length)).LineNumber + 1 + CountLines(before) + docLines.Count;
@@ -197,7 +198,7 @@ internal static class MethodAddEngine
             return plan;
         }
 
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var indent = LeadingWhitespace(text.Lines.GetLineFromPosition(statement.SpanStart).ToString());
         var lines = newMethodText.Replace("\r\n", "\n").Trim().Split('\n').Select(l => l.Length == 0 ? "" : indent + l.TrimEnd());
         var change = new TextChange(new TextSpan(text.Lines.GetLineFromPosition(statement.Span.End).End, 0), eol + string.Join(eol, lines));

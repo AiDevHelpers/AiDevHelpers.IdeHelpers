@@ -42,12 +42,19 @@ internal static class NamespaceEngine
 
         // 1. Declarations, found from the syntax: `namespace A.B` or `namespace A.B;`.
         var affectedDocuments = new List<Document>();
+        var mentions = new List<object>();
         foreach (var document in solution.Projects.SelectMany(p => p.Documents))
         {
             var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
             if (root is null)
             {
                 continue;
+            }
+
+            // Strings that still mention the old name, gathered while the document is in hand.
+            if (mentions.Count < MaxReported)
+            {
+                mentions.AddRange(NamespaceUtil.StringMentions(document, root, oldName).Take(MaxReported - mentions.Count));
             }
 
             foreach (var declaration in root.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>())
@@ -184,14 +191,7 @@ internal static class NamespaceEngine
         }
 
         // 4. Strings that still mention the old name, and the folder convention.
-        foreach (var document in solution.Projects.SelectMany(p => p.Documents))
-        {
-            var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
-            if (root is not null && plan.StringMentions.Count < MaxReported)
-            {
-                plan.StringMentions.AddRange(NamespaceUtil.StringMentions(document, root, oldName).Take(MaxReported - plan.StringMentions.Count));
-            }
-        }
+        plan.StringMentions.AddRange(mentions);
 
         if (plan.StringMentions.Count > 0)
         {

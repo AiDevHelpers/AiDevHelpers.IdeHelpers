@@ -144,7 +144,119 @@ public static class FileEditEngine
         var original = File.ReadAllBytes(fullTarget);
         var bom = DetectBom(original);
         var decoded = Decode(original.Skip(bom.BomLength).ToArray(), bom.Encoding);
-        WriteWithBackup(resolvedRoot, fullTarget, relative, original, bom, regex.Replace(decoded, replacement));
+        var (input, crlf) = ForMatching(decoded, regex);
+        var output = regex.Replace(input, replacement);
+        if (crlf)
+        {
+            output = output.Replace("\r\n", "\n").Replace("\n", "\r\n");
+        }
+
+        WriteWithBackup(resolvedRoot, fullTarget, relative, original, bom, output);
+    }
+
+    // The number of replacements ReplaceRegex would make. Throws, as it does, for a file that is not text.
+    public static int CountMatches(string file, System.Text.RegularExpressions.Regex regex)
+    {
+        var original = File.ReadAllBytes(file);
+        var bom = DetectBom(original);
+        var body = original.Skip(bom.BomLength).ToArray();
+
+        // A file with no match needs no verdict on whether it can be rewritten.
+        var count = regex.Matches(ForMatching(DecodeForReading(body, bom.Encoding), regex).Input).Count;
+        if (count > 0)
+        {
+            Decode(body, bom.Encoding);
+        }
+
+        return count;
+    }
+
+    // The lines on which a match starts, with their text. Reads any file, showing what it can of one that is not text.
+    public static List<(int Line, string Text)> Search(string file, System.Text.RegularExpressions.Regex regex)
+    {
+        var original = File.ReadAllBytes(file);
+        var bom = DetectBom(original);
+        var input = ForMatching(DecodeForReading(original.Skip(bom.BomLength).ToArray(), bom.Encoding), regex).Input;
+        var hits = new List<(int Line, string Text)>();
+        var line = 1;
+        var lineStart = 0;
+        foreach (System.Text.RegularExpressions.Match match in regex.Matches(input))
+        {
+            for (var next = input.IndexOf('\n', lineStart); next >= 0 && next < match.Index; next = input.IndexOf('\n', lineStart))
+            {
+                line++;
+                lineStart = next + 1;
+            }
+
+            if (hits.Count > 0 && hits[hits.Count - 1].Line == line)
+            {
+                continue;
+            }
+
+            var end = input.IndexOf('\n', lineStart);
+            hits.Add((line, input.Substring(lineStart, (end < 0 ? input.Length : end) - lineStart).TrimEnd('\r')));
+        }
+
+        return hits;
+    }
+
+    // Gives a file that uses only CRLF one kind of line end while matching, so that "$" sits before it. A pattern that names
+    // the carriage return is matched against the text as it is.
+    private static (string Input, bool Crlf) ForMatching(string text, System.Text.RegularExpressions.Regex regex)
+    {
+        var pattern = regex.ToString();
+        var crlf = text.Contains("\r\n") && text.Replace("\r\n", "").IndexOf('\n') < 0
+            && !pattern.Contains("\\r") && pattern.IndexOf('\r') < 0;
+        return (crlf ? text.Replace("\r\n", "\n") : text, crlf);
+    }
+
+    // Gives a file with mixed line endings one style: CRLF when at least half are CRLF, else LF. A file that is not UTF-8 is
+    // left alone, since rewriting it would lose characters.
+    public static void NormalizeLineEndings(string path)
+    {
+        var bytes = File.ReadAllBytes(path);
+        var bom = DetectBom(bytes);
+        string text;
+        try
+        {
+            text = Decode(bytes.Skip(bom.BomLength).ToArray(), bom.Encoding);
+        }
+        catch (InvalidOperationException)
+        {
+            return;
+        }
+
+        var crlf = 0;
+        var lf = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '\n')
+            {
+                continue;
+            }
+
+            if (i > 0 && text[i - 1] == '\r')
+            {
+                crlf++;
+            }
+            else
+            {
+                lf++;
+            }
+        }
+
+        if (crlf == 0 || lf == 0)
+        {
+            return; // already one style (or no line breaks)
+        }
+
+        var normalized = text.Replace("\r\n", "\n");
+        if (crlf >= lf)
+        {
+            normalized = normalized.Replace("\n", "\r\n");
+        }
+
+        File.WriteAllBytes(path, bytes.Take(bom.BomLength).Concat(Encode(normalized, bom.Encoding)).ToArray());
     }
 
     // Writes a byte-exact backup, then swaps the new text in atomically, keeping the BOM. Returns the backup path.
@@ -186,7 +298,27 @@ public static class FileEditEngine
         }
     }
 
-    private static string Decode(byte[] body, string encoding) => encoding switch
+    // Strict: bytes that do not decode would come back as U+FFFD when written, and a NUL marks a binary file.
+    private static string Decode(byte[] body, string encoding)
+    {
+        Encoding strict = encoding switch
+        {
+            Encodings.Utf16Le => new UnicodeEncoding(false, false, true),
+            Encodings.Utf16Be => new UnicodeEncoding(true, false, true),
+            _ => new UTF8Encoding(false, true),
+        };
+        try
+        {
+            var text = strict.GetString(body);
+            return text.IndexOf('\0') < 0 ? text : throw new InvalidOperationException(Strings.Get("FileEditNotText"));
+        }
+        catch (DecoderFallbackException ex)
+        {
+            throw new InvalidOperationException(Strings.Get("FileEditNotText"), ex);
+        }
+    }
+
+    private static string DecodeForReading(byte[] body, string encoding) => encoding switch
     {
         Encodings.Utf16Le => Encoding.Unicode.GetString(body),
         Encodings.Utf16Be => Encoding.BigEndianUnicode.GetString(body),

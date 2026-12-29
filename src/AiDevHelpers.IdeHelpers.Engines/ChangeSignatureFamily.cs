@@ -12,8 +12,8 @@ namespace AiDevHelpers.IdeHelpers.Engines;
 /// <summary>
 /// The members whose signature must change together with a method: the base methods it overrides, the overrides of any of them, and
 /// the interface members each one implements and their implementations. A change to one of them without the rest breaks compilation,
-/// so <c>ide_change_signature</c> changes the whole family in one plan. Only the parameter list changes on the other members; their
-/// return types, accessibility and modifiers stay as they are, and their doc comments are not updated (the plan says so).
+/// so <c>ide_change_signature</c> changes the whole family in one plan. A new return type also goes to the members that
+/// shared the old one, and new accessibility to all but interface members. Doc comments of the others are not updated (the plan says so).
 /// </summary>
 internal static class ChangeSignatureFamily
 {
@@ -106,7 +106,14 @@ internal static class ChangeSignatureFamily
             }
 
             list.Add(new TextChange(declaration.ParameterList.Span, parameterList));
-            if (ChangeSignatureHeader.TextChangeFor(declaration, header) is { } headerChange)
+            var own = SymbolEqualityComparer.Default.Equals(member, family[0]);
+            var applied = new HeaderChange
+            {
+                // A covariant override keeps its own narrower return type; an interface member takes no accessibility.
+                ReturnType = own || member.ReturnType.ToDisplayString() == family[0].ReturnType.ToDisplayString() ? header.ReturnType : null,
+                Accessibility = own || member.ContainingType.TypeKind != TypeKind.Interface ? header.Accessibility : null,
+            };
+            if (ChangeSignatureHeader.TextChangeFor(declaration, applied) is { } headerChange)
             {
                 list.Add(headerChange);
             }

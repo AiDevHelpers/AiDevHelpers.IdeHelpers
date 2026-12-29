@@ -83,11 +83,11 @@ internal static class AddTypeEngine
         var anchorNamespace = root is null ? "" : root.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>().FirstOrDefault()?.Name.ToString() ?? "";
         var ns = namespaceName is { } given && given.Trim().Length > 0 ? given.Trim() : anchorNamespace;
 
-        var eol = (await anchor.GetTextAsync().ConfigureAwait(false)).ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = (await anchor.GetTextAsync().ConfigureAwait(false)).Eol();
         var body = new List<string>();
         if (summary is { } s && s.Trim().Length > 0)
         {
-            body.Add("/// <summary>" + s.Trim() + "</summary>");
+            body.Add("/// <summary>" + DocText.Escape(s.Trim()) + "</summary>");
         }
 
         body.AddRange(attributes.Select(MemberRenderer.NormalizeAttribute));

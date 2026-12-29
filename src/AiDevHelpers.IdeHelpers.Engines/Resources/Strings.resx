@@ -140,6 +140,7 @@
   <data name="OutputWindowUnavailable" xml:space="preserve"><value>The Output window service is not available.</value></data>
   <data name="DteUnavailable" xml:space="preserve"><value>Visual Studio DTE service is unavailable.</value></data>
   <data name="MenuCommandServiceUnavailable" xml:space="preserve"><value>IMenuCommandService is unavailable.</value></data>
+  <data name="WatchTimeBudgetSpent" xml:space="preserve"><value>not evaluated: the other watches used the time allowed</value></data>
   <data name="NotAtBreakpointReason" xml:space="preserve"><value>not stopped at a breakpoint</value></data>
   <data name="BookmarkIdFormat" xml:space="preserve"><value>Bookmark id must be 'file|line'.</value></data>
   <data name="BridgeWindowNotCreated" xml:space="preserve"><value>Could not create the IDE Bridge window.</value></data>
@@ -152,6 +153,7 @@ There are no user-configurable bridge settings at this time.</value></data>
   <data name="FileEditNoMatch" xml:space="preserve"><value>No match for oldText '{0}'.</value></data>
   <data name="FileEditOccurrenceMissing" xml:space="preserve"><value>The file has {0} match(es); occurrence {1} does not exist.</value></data>
   <data name="FileEditOutsideRoot" xml:space="preserve"><value>'{0}' is outside the repo root.</value></data>
+  <data name="FileEditNotText" xml:space="preserve"><value>The file is not UTF-8 or UTF-16 text, so it was left unchanged.</value></data>
   <data name="FileEditNotFound" xml:space="preserve"><value>File not found: '{0}'.</value></data>
   <data name="FileEditMissingEdits" xml:space="preserve"><value>missing argument: edits</value></data>
   <data name="FileEditNoSolution" xml:space="preserve"><value>No solution is open.</value></data>

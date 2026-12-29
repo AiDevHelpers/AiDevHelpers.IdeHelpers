@@ -94,12 +94,6 @@ internal static class CodeModelActions
     }
 
     // Symbol at a position: every reference to it across the solution. Read-only.
-    public static object SemanticReferences(string file, int line, int column)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        return ThreadHelper.JoinableTaskFactory.Run(() => SemanticReferencesAsync(file, line, column));
-    }
-
     // Symbol at a position: where it is declared in source. Read-only.
     public static object SemanticDefinition(string file, int line, int column)
     {
@@ -107,9 +101,11 @@ internal static class CodeModelActions
         return ThreadHelper.JoinableTaskFactory.Run(() => SemanticDefinitionAsync(file, line, column));
     }
 
-    private static async Task<object> SemanticReferencesAsync(string file, int line, int column)
+    internal static async Task<object> SemanticReferencesAsync(string file, int line, int column)
     {
         var (solution, document, position) = await ResolvePositionAsync(file, line, column).ConfigureAwait(true);
+        // The search can take long on a large solution, so it runs off the UI thread.
+        await TaskScheduler.Default;
         var symbol = await SymbolFinder.FindSymbolAtPositionAsync(document, position).ConfigureAwait(true)
             ?? throw new ArgumentException(Strings.Get("NoSymbolAtPosition"));
 
@@ -250,17 +246,15 @@ internal static class CodeModelActions
     }
 
     // Lists private and internal members and types with no references (read only). Public ones only when includePublic is set.
-    public static object ListUnused(string? project, bool includePublic)
+    public static async Task<object> ListUnusedAsync(string? project, bool includePublic)
     {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        return ThreadHelper.JoinableTaskFactory.Run(async () =>
-        {
-            var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
-                ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
-            var workspace = model.GetService<VisualStudioWorkspace>();
-            var unused = await UnusedFinder.FindAsync(workspace.CurrentSolution, project, includePublic).ConfigureAwait(true);
-            return (object)new { count = unused.Count, unused };
-        });
+        var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
+            ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
+        var solution = model.GetService<VisualStudioWorkspace>().CurrentSolution;
+
+        await TaskScheduler.Default;
+        var (unused, truncated) = await UnusedFinder.FindAsync(solution, project, includePublic).ConfigureAwait(true);
+        return new { count = unused.Count, unused, truncated };
     }
 
     internal static async Task<(Solution Solution, Document Document, int Position)> ResolvePositionAsync(string file, int line, int column)

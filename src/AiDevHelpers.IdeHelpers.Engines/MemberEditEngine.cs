@@ -91,7 +91,7 @@ internal static class MemberEditEngine
 
         var document = working.GetDocument(documentId)!;
         var text = await document.GetTextAsync().ConfigureAwait(false);
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
 
         // The references of the member as it stands, outside the member itself.
         var references = await MethodEditEngine.CollectReferencesAsync(working, symbol).ConfigureAwait(false);

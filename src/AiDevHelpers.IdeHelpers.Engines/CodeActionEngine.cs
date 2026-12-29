@@ -44,7 +44,7 @@ internal static class CodeActionEngine
         var documentId = solution.GetDocumentIdsWithFilePath(file).First();
         var root = await solution.GetDocument(documentId)!.GetSyntaxRootAsync().ConfigureAwait(false);
         var text = await solution.GetDocument(documentId)!.GetTextAsync().ConfigureAwait(false);
-        var eol = text.ToString().Contains("\r\n") ? "\r\n" : "\n";
+        var eol = text.Eol();
         var compilation = root!.DescendantNodes().OfType<UsingDirectiveSyntax>().ToList();
         var insertAt = compilation.Count > 0 ? compilation[compilation.Count - 1].Span.End : 0;
         var prefix = compilation.Count > 0 ? eol : "";
