@@ -54,7 +54,7 @@ internal static class ImplementMembersEngine
                         continue;
                     }
 
-                    var stub = Stub(member, explicitImplementation ? iface : null, overriding: false);
+                    var stub = Stub(member, explicitImplementation ? iface : null, overriding: false, symbol.ContainingAssembly);
                     if (stub is null)
                     {
                         plan.Reasons.Add(Strings.Format("ImplementUnsupported", member.ToDisplayString()));
@@ -76,7 +76,7 @@ internal static class ImplementMembersEngine
                     return plan;
                 }
 
-                var stub = Stub(member, null, overriding: true);
+                var stub = Stub(member, null, overriding: true, symbol.ContainingAssembly);
                 if (stub is null)
                 {
                     plan.Reasons.Add(Strings.Format("ImplementUnsupported", member.ToDisplayString()));
@@ -145,10 +145,13 @@ internal static class ImplementMembersEngine
     private static readonly SymbolDisplayFormat Shown = SymbolDisplayFormat.MinimallyQualifiedFormat;
 
     // One stub, or null when the member's shape is not one this tool writes (generic methods, for example).
-    private static string? Stub(ISymbol member, INamedTypeSymbol? explicitInterface, bool overriding)
+    private static string? Stub(ISymbol member, INamedTypeSymbol? explicitInterface, bool overriding, IAssemblySymbol assembly)
     {
         var prefix = explicitInterface is not null ? explicitInterface.ToDisplayString(Shown) + "." : "";
-        var modifiers = overriding ? "public override " : explicitInterface is null ? "public " : "";
+        var modifiers = overriding ? AccessText(member, assembly) + " override " : explicitInterface is null ? "public " : "";
+        // An accessor narrower than its property must say so again in the override.
+        string Access(IMethodSymbol? accessor) =>
+            overriding && accessor is not null && accessor.DeclaredAccessibility != member.DeclaredAccessibility ? AccessText(accessor, assembly) + " " : "";
         switch (member)
         {
             case IMethodSymbol { MethodKind: MethodKind.Ordinary, TypeParameters.Length: 0 } method:
@@ -157,10 +160,12 @@ internal static class ImplementMembersEngine
 
             case IPropertySymbol property when property.IsIndexer:
                 var indexed = string.Join(", ", property.Parameters.Select(Parameter));
-                return modifiers + property.Type.ToDisplayString(Shown) + " " + prefix + "this[" + indexed + "] " + Accessors(property.GetMethod is not null, property.SetMethod is not null);
+                return modifiers + property.Type.ToDisplayString(Shown) + " " + prefix + "this[" + indexed + "] "
+                    + Accessors(property.GetMethod is not null, property.SetMethod is not null, Access(property.GetMethod), Access(property.SetMethod));
 
             case IPropertySymbol property:
-                return modifiers + property.Type.ToDisplayString(Shown) + " " + prefix + property.Name + " " + Accessors(property.GetMethod is not null, property.SetMethod is not null);
+                return modifiers + property.Type.ToDisplayString(Shown) + " " + prefix + property.Name + " "
+                    + Accessors(property.GetMethod is not null, property.SetMethod is not null, Access(property.GetMethod), Access(property.SetMethod));
 
             case IEventSymbol evt:
                 return modifiers + "event " + evt.Type.ToDisplayString(Shown) + " " + prefix + evt.Name + " { add { " + Throw + " } remove { " + Throw + " } }";
@@ -184,17 +189,28 @@ internal static class ImplementMembersEngine
 
     private static string Body() => " { " + Throw + " }";
 
-    private static string Accessors(bool get, bool set)
+    // "protected internal" from another assembly is overridden as "protected".
+    private static string AccessText(ISymbol member, IAssemblySymbol assembly) => member.DeclaredAccessibility switch
+    {
+        Accessibility.Protected => "protected",
+        Accessibility.Internal => "internal",
+        Accessibility.ProtectedOrInternal => SymbolEqualityComparer.Default.Equals(member.ContainingAssembly, assembly) ? "protected internal" : "protected",
+        Accessibility.ProtectedAndInternal => "private protected",
+        Accessibility.Private => "private",
+        _ => "public",
+    };
+
+    private static string Accessors(bool get, bool set, string getAccess, string setAccess)
     {
         var parts = new List<string>();
         if (get)
         {
-            parts.Add("get => " + Throw.TrimEnd(';') + ";");
+            parts.Add(getAccess + "get => " + Throw.TrimEnd(';') + ";");
         }
 
         if (set)
         {
-            parts.Add("set => " + Throw.TrimEnd(';') + ";");
+            parts.Add(setAccess + "set => " + Throw.TrimEnd(';') + ";");
         }
 
         return "{ " + string.Join(" ", parts) + " }";

@@ -78,29 +78,37 @@ internal static class CodeActionEngine
 
         var span = text.Lines[line - 1].Span;
         var missing = model.GetDiagnostics(span).Where(d => MissingNameCodes.Contains(d.Id)).ToList();
-        var names = missing.Select(d => text.GetSubText(d.Location.SourceSpan).ToString()).Where(n => n.Length > 0 && SyntaxFacts.IsValidIdentifier(n)).Distinct();
+        // A generic name is reported with its type arguments; only the name is looked up.
+        var names = missing.Select(d => text.GetSubText(d.Location.SourceSpan).ToString().Split('<')[0]).Where(n => n.Length > 0 && SyntaxFacts.IsValidIdentifier(n)).Distinct().ToList();
         var compilation = model.Compilation;
         var usings = new HashSet<string>(root.DescendantNodes().OfType<UsingDirectiveSyntax>().Select(u => u.Name!.ToString()), System.StringComparer.Ordinal);
-        foreach (var name in names)
+        // GetSymbolsWithName sees only this project's source, so the namespaces are walked to reach referenced assemblies too.
+        var namespaces = new Stack<INamespaceSymbol>();
+        namespaces.Push(compilation.GlobalNamespace);
+        while (namespaces.Count > 0 && names.Count > 0)
         {
-            foreach (var type in compilation.GetSymbolsWithName(name, SymbolFilter.Type).OfType<INamedTypeSymbol>())
+            var ns = namespaces.Pop();
+            foreach (var child in ns.GetNamespaceMembers())
             {
-                if (type.ContainingNamespace is not { IsGlobalNamespace: false } ns)
-                {
-                    continue;
-                }
+                namespaces.Push(child);
+            }
 
-                var nsName = ns.ToDisplayString();
-                if (usings.Contains(nsName) || (!type.Locations.Any(l => l.IsInSource) && type.DeclaredAccessibility != Accessibility.Public))
-                {
-                    continue;
-                }
+            var nsName = ns.IsGlobalNamespace ? "" : ns.ToDisplayString();
+            if (nsName.Length == 0 || usings.Contains(nsName))
+            {
+                continue;
+            }
 
-                result.Add(new Candidate("using:" + nsName + ":" + name, Strings.Format("CodeActionTitle", nsName, name), nsName, name));
+            foreach (var name in names)
+            {
+                if (ns.GetTypeMembers(name).Any(type => compilation.IsSymbolAccessibleWithin(type, compilation.Assembly)))
+                {
+                    result.Add(new Candidate("using:" + nsName + ":" + name, Strings.Format("CodeActionTitle", nsName, name), nsName, name));
+                }
             }
         }
 
-        return result.GroupBy(c => c.Id, System.StringComparer.Ordinal).Select(g => g.First()).ToList();
+        return result.GroupBy(c => c.Id, System.StringComparer.Ordinal).Select(g => g.First()).OrderBy(c => c.Id, System.StringComparer.Ordinal).ToList();
     }
 
     private sealed class Candidate

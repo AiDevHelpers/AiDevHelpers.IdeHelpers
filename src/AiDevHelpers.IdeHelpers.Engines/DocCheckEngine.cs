@@ -42,7 +42,7 @@ internal static class DocCheckEngine
             {
                 file,
                 method = symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat),
-                line = doc.SpanStart,
+                line = doc.SyntaxTree.GetLineSpan(doc.Span).StartLinePosition.Line + 1,
                 missing_param = actualParams.Except(documentedParams).ToList(),
                 extra_param = documentedParams.Except(actualParams).ToList(),
                 missing_typeparam = actualTypeParams.Except(documentedTypeParams).ToList(),
