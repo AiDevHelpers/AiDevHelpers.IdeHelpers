@@ -169,8 +169,12 @@ internal static class ConvertEngine
             return plan;
         }
 
+        // The semantic model, not the syntax, tells an enum or struct from a class. An unresolved type counts as a
+        // reference type, and an out parameter cannot be read on entry.
+        var model = await document.GetSemanticModelAsync().ConfigureAwait(false);
         var guards = method.ParameterList.Parameters
-            .Where(p => p.Type is not null && !p.Type.ToString().EndsWith("?", StringComparison.Ordinal) && !IsValueType(p.Type))
+            .Where(p => p.Type is not null && !p.Type.ToString().EndsWith("?", StringComparison.Ordinal)
+                && model?.GetDeclaredSymbol(p) is { RefKind: not RefKind.Out, Type.IsValueType: false })
             .Select(p => p.Identifier.ValueText)
             .ToList();
         if (guards.Count == 0)
@@ -669,7 +673,4 @@ internal static class ConvertEngine
 
         return plan;
     }
-
-    private static bool IsValueType(TypeSyntax type) => type is PredefinedTypeSyntax predefined && !predefined.Keyword.IsKind(SyntaxKind.StringKeyword)
-        && !predefined.Keyword.IsKind(SyntaxKind.ObjectKeyword);
 }

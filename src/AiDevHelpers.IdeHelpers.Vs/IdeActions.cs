@@ -495,8 +495,8 @@ public sealed class IdeActions(DTE2 dte)
         }
     }
 
-    // Formats every C# file under the solution folder through the IDE, saving each one. SDK-style projects do not list
-    // their .cs files as project items, so the files are found on disk. Each file is opened, formatted and saved.
+    // Formats every C# file under the solution folder through the IDE: each file is opened, formatted and saved. The
+    // files are found on disk, so ones that belong to no project are formatted too.
     private object FormatSolution()
     {
         var solutionDir = Path.GetDirectoryName(dte.Solution.FullName);

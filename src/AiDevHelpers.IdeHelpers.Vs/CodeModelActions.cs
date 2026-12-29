@@ -187,6 +187,7 @@ internal static class CodeModelActions
 
     private static async Task<object> RenameSymbolAsync(string file, int line, int column, string newName, bool confirm)
     {
+        RenameNames.Require(newName);
         var (solution, document, position) = await ResolvePositionAsync(file, line, column).ConfigureAwait(true);
         var symbol = await SymbolFinder.FindSymbolAtPositionAsync(document, position).ConfigureAwait(true)
             ?? throw new ArgumentException(Strings.Get("NoSymbolAtPosition"));
