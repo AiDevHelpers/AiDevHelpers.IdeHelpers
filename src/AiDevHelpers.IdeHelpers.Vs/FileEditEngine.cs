@@ -266,6 +266,7 @@ public static class FileEditEngine
         Directory.CreateDirectory(backupDir);
         var backupPath = Path.Combine(backupDir, BackupName(relative));
         File.WriteAllBytes(backupPath, original);
+        PruneBackups(backupDir, relative);
 
         var prefix = original.Take(bom.BomLength).ToArray();
         var temp = target + "." + RandomHex(4) + ".tmp";
@@ -290,15 +291,49 @@ public static class FileEditEngine
             {
                 System.Threading.Thread.Sleep(50);
             }
-            catch (IOException)
+            catch (Exception)
             {
-                File.Delete(temp);
+                // Any other failure, such as a read-only target, must not leave the temp file behind.
+                TryDelete(temp);
                 throw;
             }
         }
     }
 
     // Strict: bytes that do not decode would come back as U+FFFD when written, and a NUL marks a binary file.
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    // Keeps the newest backups of one file and deletes the rest. A backup is named stamp_random_safe, so the safe name is the
+    // part after a fixed-length prefix; matching on that, not on a suffix, keeps another file's backups out of reach.
+    private const int BackupsKeptPerFile = 20;
+
+    private static readonly int BackupPrefixLength = "yyyyMMdd_HHmmss_fff".Length + 1 + 6 + 1;
+
+    private static void PruneBackups(string backupDir, string relative)
+    {
+        var safe = SafeBackupName(relative);
+        var mine = Directory.GetFiles(backupDir)
+            .Where(f => Path.GetFileName(f) is var n && n.Length > BackupPrefixLength && n.Substring(BackupPrefixLength) == safe)
+            .OrderBy(Path.GetFileName, StringComparer.Ordinal)
+            .ToList();
+        foreach (var old in mine.Take(Math.Max(0, mine.Count - BackupsKeptPerFile)))
+        {
+            TryDelete(old);
+        }
+    }
+
     private static string Decode(byte[] body, string encoding)
     {
         Encoding strict = encoding switch
@@ -371,9 +406,11 @@ public static class FileEditEngine
     private static string BackupName(string relative)
     {
         var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture);
-        var safe = string.Concat(relative.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar ? '_' : c));
-        return $"{stamp}_{RandomHex(3)}_{safe}";
+        return $"{stamp}_{RandomHex(3)}_{SafeBackupName(relative)}";
     }
+
+    private static string SafeBackupName(string relative) =>
+        string.Concat(relative.Select(c => Path.GetInvalidFileNameChars().Contains(c) || c == Path.DirectorySeparatorChar || c == Path.AltDirectorySeparatorChar ? '_' : c));
 
     private static int CountChangedLines(string before, string after)
     {

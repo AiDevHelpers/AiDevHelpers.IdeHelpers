@@ -69,13 +69,18 @@ internal static class NamespaceUtil
         }
 
         var span = TextSpan.FromBounds(left.SpanStart, segment.Span.End);
-        return (span, Regex.Replace(node.SyntaxTree.GetText().ToString(span), @"\s+", ""));
+        return (span, NamespaceUtil.Compact(node.SyntaxTree.GetText().ToString(span)));
     }
+
+    private static readonly Regex Whitespace = new(@"\s+", RegexOptions.Compiled);
+
+    /// <summary>The text with all whitespace removed, as namespace names and usings are compared.</summary>
+    public static string Compact(string text) => Whitespace.Replace(text, "");
 
     /// <summary>The full name of a namespace declaration, counting the block namespaces it sits in.</summary>
     public static string FullName(BaseNamespaceDeclarationSyntax declaration) =>
         string.Join(".", declaration.AncestorsAndSelf().OfType<BaseNamespaceDeclarationSyntax>().Reverse()
-            .Select(n => Regex.Replace(n.Name.ToString(), @"\s+", "")));
+            .Select(n => NamespaceUtil.Compact(n.Name.ToString())));
 
     /// <summary>String literals in the document that mention the text. Roslyn cannot update these; the caller is told.</summary>
     public static IEnumerable<object> StringMentions(Document document, SyntaxNode root, string text)
@@ -97,7 +102,7 @@ internal static class NamespaceUtil
     {
         var unit = (CompilationUnitSyntax)root;
         var plain = unit.Usings.Where(u => u.Alias is null && u.StaticKeyword == default).ToList();
-        if (unit.Usings.Any(u => u.Alias is null && Regex.Replace(u.Name!.ToString(), @"\s+", "") == name))
+        if (unit.Usings.Any(u => u.Alias is null && NamespaceUtil.Compact(u.Name!.ToString()) == name))
         {
             return null;
         }
@@ -129,7 +134,7 @@ internal static class NamespaceUtil
     public static TextChange? RemoveUsing(SyntaxNode root, SourceText text, string name)
     {
         var unit = (CompilationUnitSyntax)root;
-        var directive = unit.Usings.FirstOrDefault(u => u.Alias is null && u.StaticKeyword == default && Regex.Replace(u.Name!.ToString(), @"\s+", "") == name);
+        var directive = unit.Usings.FirstOrDefault(u => u.Alias is null && u.StaticKeyword == default && NamespaceUtil.Compact(u.Name!.ToString()) == name);
         if (directive is null)
         {
             return null;

@@ -30,9 +30,7 @@ internal static class CodeModelActions
 
     private static async Task<object> ListCodeElementsAsync(string file)
     {
-        var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
-            ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
-        var workspace = model.GetService<VisualStudioWorkspace>();
+        var workspace = WorkspaceService();
         var solution = workspace.CurrentSolution;
         var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault()
             ?? throw new ArgumentException(Strings.Format("NoRoslynDocumentFor", file));
@@ -74,9 +72,7 @@ internal static class CodeModelActions
 
     private static async Task<object> SymbolKeysAsync(IReadOnlyList<string> files)
     {
-        var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
-            ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
-        var solution = model.GetService<VisualStudioWorkspace>().CurrentSolution;
+        var solution = WorkspaceService().CurrentSolution;
 
         var results = new List<object>();
         foreach (var file in files)
@@ -205,9 +201,7 @@ internal static class CodeModelActions
         }
 
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
-            ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
-        var workspace = model.GetService<VisualStudioWorkspace>();
+        var workspace = WorkspaceService();
         quietly(() =>
         {
             if (!workspace.TryApplyChanges(renamed))
@@ -219,15 +213,21 @@ internal static class CodeModelActions
         return new { planned = false, applied = change };
     }
 
+    // The IDE's Visual Studio workspace, from the component model. Throws when the component model is not available.
+    internal static VisualStudioWorkspace WorkspaceService()
+    {
+        var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
+            ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
+        return model.GetService<VisualStudioWorkspace>();
+    }
+
     // Read only: lists the code actions offered at a line (CodeActionEngine). Runs on the UI thread against the current solution.
     public static object ListCodeActions(string file, int line)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         return ThreadHelper.JoinableTaskFactory.Run(async () =>
         {
-            var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
-                ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
-            var workspace = model.GetService<VisualStudioWorkspace>();
+            var workspace = WorkspaceService();
             return (object)await CodeActionEngine.ListAsync(workspace.CurrentSolution, file, line).ConfigureAwait(true);
         });
     }
@@ -238,9 +238,7 @@ internal static class CodeModelActions
         ThreadHelper.ThrowIfNotOnUIThread();
         return ThreadHelper.JoinableTaskFactory.Run(async () =>
         {
-            var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
-                ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
-            var workspace = model.GetService<VisualStudioWorkspace>();
+            var workspace = WorkspaceService();
             return (object)await DocCheckEngine.CheckAsync(workspace.CurrentSolution, file).ConfigureAwait(true);
         });
     }
@@ -248,9 +246,7 @@ internal static class CodeModelActions
     // Lists private and internal members and types with no references (read only). Public ones only when includePublic is set.
     public static async Task<object> ListUnusedAsync(string? project, bool includePublic)
     {
-        var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
-            ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
-        var solution = model.GetService<VisualStudioWorkspace>().CurrentSolution;
+        var solution = WorkspaceService().CurrentSolution;
 
         await TaskScheduler.Default;
         var (unused, truncated) = await UnusedFinder.FindAsync(solution, project, includePublic).ConfigureAwait(true);
@@ -259,9 +255,7 @@ internal static class CodeModelActions
 
     internal static async Task<(Solution Solution, Document Document, int Position)> ResolvePositionAsync(string file, int line, int column)
     {
-        var model = ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) as IComponentModel
-            ?? throw new InvalidOperationException(Strings.Get("ComponentModelUnavailable"));
-        var solution = model.GetService<VisualStudioWorkspace>().CurrentSolution;
+        var solution = WorkspaceService().CurrentSolution;
         var documentId = solution.GetDocumentIdsWithFilePath(file).FirstOrDefault()
             ?? throw new ArgumentException(Strings.Format("NoRoslynDocumentFor", file));
         var document = solution.GetDocument(documentId)
