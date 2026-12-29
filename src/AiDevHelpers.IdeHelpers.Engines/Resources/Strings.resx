@@ -284,6 +284,9 @@ There are no user-configurable bridge settings at this time.</value></data>
   <data name="PartialNoSuchMember" xml:space="preserve"><value>no member named {0} in the part at the line</value></data>
   <data name="PartialExtracted" xml:space="preserve"><value>moved {0} to a new part in {1}</value></data>
   <data name="PartialNothingToMerge" xml:space="preserve"><value>the type is not partial, or has only one part</value></data>
+  <data name="PartialMergeDocs" xml:space="preserve"><value>more than one part of {0} has a doc comment; combine them first</value></data>
+  <data name="ExtractValueConditional" xml:space="preserve"><value>the expression is only evaluated sometimes or repeatedly; extracting it would change behaviour</value></data>
+  <data name="InlineArgumentUnused" xml:space="preserve"><value>the argument for {0} has side effects and the body never uses it</value></data>
   <data name="PartialMerged" xml:space="preserve"><value>merged {1} other part(s) of {0} into the part at the line</value></data>
   <data name="OrganizeNoTypes" xml:space="preserve"><value>the file declares no type</value></data>
   <data name="OrganizeBadAction" xml:space="preserve"><value>action must be split or rename, not {0}</value></data>

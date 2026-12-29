@@ -23,6 +23,9 @@ internal sealed class MemberSpec
     /// <summary>public, internal, protected, private, "protected internal" or "private protected". Always given by the caller.</summary>
     public string Accessibility { get; set; } = "";
 
+    /// <summary>Modifiers other than access and required, such as "static" or "virtual". Empty for none.</summary>
+    public string Modifiers { get; set; } = "";
+
     /// <summary>
     /// auto: <c>{ get; set; }</c>. field: a private backing field and a property over it. readonly-field: a readonly field.
     /// field-only: a plain field. expression: a get-only property computed from <see cref="Initializer"/>.
@@ -105,6 +108,8 @@ internal static class MemberRenderer
 
         var required = spec.Required ? "required " : "";
         var init = string.IsNullOrWhiteSpace(spec.Initializer) ? "" : " = " + spec.Initializer!.Trim();
+        var access = spec.Modifiers.Length > 0 ? spec.Accessibility + " " + spec.Modifiers : spec.Accessibility;
+        var fieldModifiers = spec.Modifiers.Split(' ').Contains("static") ? "private static " : "private ";
         switch (spec.Backing)
         {
             case "readonly-field":
@@ -120,10 +125,10 @@ internal static class MemberRenderer
                 lines.Add($"{spec.Accessibility} {spec.Type} {spec.Name} => {spec.Initializer!.Trim()};");
                 break;
             case "field":
-                lines.Add($"private {spec.Type} {spec.BackingFieldName}{init};");
+                lines.Add($"{fieldModifiers}{spec.Type} {spec.BackingFieldName}{init};");
                 lines.Add("");
                 lines.AddRange(AttributeLines(spec));
-                lines.Add($"{spec.Accessibility} {required}{spec.Type} {spec.Name}");
+                lines.Add($"{access} {required}{spec.Type} {spec.Name}");
                 lines.Add("{");
                 lines.Add($"    get => {spec.BackingFieldName};");
                 if (SetterText(spec) is { } fieldSetter)
@@ -137,7 +142,7 @@ internal static class MemberRenderer
                 lines.AddRange(AttributeLines(spec));
                 var setter = SetterText(spec);
                 var accessors = "{ get;" + (setter is null ? "" : " " + setter) + " }";
-                lines.Add($"{spec.Accessibility} {required}{spec.Type} {spec.Name} {accessors}" + (init.Length > 0 ? init + ";" : ""));
+                lines.Add($"{access} {required}{spec.Type} {spec.Name} {accessors}" + (init.Length > 0 ? init + ";" : ""));
                 break;
         }
 

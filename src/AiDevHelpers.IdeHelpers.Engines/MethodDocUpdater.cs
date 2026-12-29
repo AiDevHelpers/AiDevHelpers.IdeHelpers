@@ -229,6 +229,17 @@ internal static class MethodDocUpdater
             {
                 blocks.Add(new Block { Kind = empty.Name.ToString(), Name = NameAttribute(empty), Raw = StripPrefixes(empty.ToFullString()).TrimEnd('\r', '\n') });
             }
+            else
+            {
+                // Text outside any tag (or CDATA and comments) is the author's too: it is carried as written.
+                var loose = string.Join("\n", StripPrefixes(node.ToFullString()).Split('\n')
+                    .Select(l => Regex.Replace(l.TrimEnd(), @"^[ \t]*///[ \t]?", ""))
+                    .Where(l => l.Trim().Length > 0));
+                if (loose.Length > 0)
+                {
+                    blocks.Add(new Block { Raw = loose });
+                }
+            }
         }
 
         return blocks;

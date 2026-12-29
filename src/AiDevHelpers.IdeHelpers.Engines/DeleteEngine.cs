@@ -111,8 +111,13 @@ internal static class DeleteEngine
         plan.OldSignature = symbol.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
         plan.SignatureChanged = true;
 
+        // Every part of a partial type goes, not only the one at the line.
+        var parts = symbol.DeclaringSyntaxReferences.Select(r => r.GetSyntax())
+            .Select(n => (Id: solution.GetDocumentId(n.SyntaxTree), Node: n))
+            .Where(p => p.Id is not null)
+            .ToList();
         var references = await MethodEditEngine.CollectReferencesAsync(solution, symbol).ConfigureAwait(false);
-        references.RemoveAll(r => r.DocumentId == target.DocumentId && target.Declaration.Span.Contains(r.Span));
+        references.RemoveAll(r => parts.Any(p => p.Id == r.DocumentId && p.Node.Span.Contains(r.Span)));
         plan.ReferenceCount = references.Count;
 
         var tests = await TestDiscovery.FindDirectAsync(solution, references).ConfigureAwait(false);
@@ -141,22 +146,33 @@ internal static class DeleteEngine
             return plan;
         }
 
-        changes[target.DocumentId].Add(new TextChange(target.Declaration.FullSpan, ""));
+        foreach (var part in parts)
+        {
+            if (!changes.TryGetValue(part.Id!, out var list))
+            {
+                changes[part.Id!] = list = new List<TextChange>();
+            }
+
+            list.Add(new TextChange(part.Node.FullSpan, ""));
+        }
+
         var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
         plan.Files.AddRange(changes.Keys.Select(id => solution.GetDocument(id)!.FilePath ?? id.ToString()));
-        plan.DeclarationCount = 1;
+        plan.DeclarationCount = parts.Count;
 
-        // The file goes only when this type was the file's only declaration. A file-scoped namespace is the usual shape, so its members count too.
+        // The file goes only when this type was the file's only declaration and it holds no assembly attribute. A file-scoped
+        // namespace is the usual shape, so its members count too.
         static bool OnlyDeclarationInFile(SyntaxNode declaration) => declaration.Parent switch
         {
-            CompilationUnitSyntax unit => unit.Members.Count == 1,
-            FileScopedNamespaceDeclarationSyntax ns => ns.Members.Count == 1 && ns.Parent is CompilationUnitSyntax root && root.Members.Count == 1,
+            CompilationUnitSyntax unit => unit.Members.Count == 1 && unit.AttributeLists.Count == 0,
+            FileScopedNamespaceDeclarationSyntax ns => ns.Members.Count == 1 && ns.Parent is CompilationUnitSyntax root
+                && root.Members.Count == 1 && root.AttributeLists.Count == 0,
             _ => false,
         };
 
-        if (deleteFile && OnlyDeclarationInFile(target.Declaration))
+        foreach (var part in parts.Where(p => deleteFile && OnlyDeclarationInFile(p.Node)))
         {
-            var document = solution.GetDocument(target.DocumentId)!;
+            var document = solution.GetDocument(part.Id!)!;
             if (document.FilePath is not null)
             {
                 plan.FileDeletes.Add(document.FilePath);
@@ -164,7 +180,7 @@ internal static class DeleteEngine
             }
         }
 
-        edited = await EditChecks.FormatFileAsync(edited, target.DocumentId, plan).ConfigureAwait(false);
+        edited = await EditChecks.FormatFilesAsync(edited, parts.Select(p => p.Id!).Distinct(), plan).ConfigureAwait(false);
         await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys.Concat(references.Select(r => r.DocumentId)), plan).ConfigureAwait(false);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
         return plan.Complete(edited);

@@ -167,6 +167,14 @@ internal static class PartialEngine
         var addedUsings = new List<string>();
         var primaryUsings = root.DescendantNodes().OfType<UsingDirectiveSyntax>().Select(u => u.WithoutTrivia().ToString()).ToHashSet(StringComparer.Ordinal);
         var primaryId = documentId!;
+
+        // What the other parts declare on themselves, which moving their members alone would lose.
+        var attributes = new List<string>();
+        var baseClass = new List<string>();
+        var interfaces = new List<string>();
+        var docs = new List<string>();
+        var knownBases = new HashSet<string>(primary.BaseList?.Types.Select(t => t.ToString()) ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+        var documented = HasDocComment(primary);
         foreach (var part in parts.Where(p => !ReferenceEquals(p, primary)))
         {
             var partId = solution.GetDocumentId(part.SyntaxTree);
@@ -206,7 +214,32 @@ internal static class PartialEngine
                 }
             }
 
-            var alone = partRoot.DescendantNodes().OfType<TypeDeclarationSyntax>().Count() == 1;
+            attributes.AddRange(part.AttributeLists.Select(l => l.ToString()));
+            var partModel = await solution.GetDocument(partId)!.GetSemanticModelAsync().ConfigureAwait(false);
+            foreach (var baseType in part.BaseList?.Types ?? default)
+            {
+                if (knownBases.Add(baseType.ToString()))
+                {
+                    (partModel!.GetTypeInfo(baseType.Type).Type?.TypeKind == TypeKind.Class ? baseClass : interfaces).Add(baseType.ToString());
+                }
+            }
+
+            if (HasDocComment(part))
+            {
+                if (documented)
+                {
+                    plan.Reasons.Add(Strings.Format("PartialMergeDocs", symbol.Name));
+                    return plan;
+                }
+
+                documented = true;
+                docs.AddRange(part.GetLeadingTrivia().ToFullString().Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).Where(l => l.StartsWith("///", StringComparison.Ordinal)));
+            }
+
+            // The file goes only when this part is all it declares: an enum, delegate or assembly attribute keeps it.
+            var alone = ((CompilationUnitSyntax)partRoot).AttributeLists.Count == 0
+                && !partRoot.DescendantNodes().Any(n => n is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax or GlobalStatementSyntax
+                    && n != part && !part.Span.Contains(n.Span));
             var partPath = solution.GetDocument(partId)!.FilePath ?? "";
             if (alone)
             {
@@ -227,9 +260,42 @@ internal static class PartialEngine
             Add(primaryId, new TextChange(new TextSpan(primary.CloseBraceToken.SpanStart, 0), block + eol));
         }
 
-        if (addedUsings.Count > 0)
+        var declarationIndent = MethodAddEngine.LeadingWhitespace(text.Lines.GetLineFromPosition(primary.SpanStart).ToString());
+        var header = string.Concat(docs.Concat(attributes).Select(l => l + eol + declarationIndent));
+        var usingBlock = addedUsings.Count > 0 ? string.Join(eol, addedUsings) + eol + eol : "";
+        if (primary.SpanStart == 0)
         {
-            Add(primaryId, new TextChange(new TextSpan(0, 0), string.Join(eol, addedUsings) + eol + eol));
+            header = usingBlock + header;
+            usingBlock = "";
+        }
+
+        if (usingBlock.Length > 0)
+        {
+            Add(primaryId, new TextChange(new TextSpan(0, 0), usingBlock));
+        }
+
+        if (header.Length > 0)
+        {
+            Add(primaryId, new TextChange(new TextSpan(primary.SpanStart, 0), header));
+        }
+
+        // A base class must lead the list; interfaces go at its end.
+        if (primary.BaseList is { } baseList)
+        {
+            if (baseClass.Count > 0)
+            {
+                Add(primaryId, new TextChange(new TextSpan(baseList.Types[0].SpanStart, 0), string.Join(", ", baseClass) + ", "));
+            }
+
+            if (interfaces.Count > 0)
+            {
+                Add(primaryId, new TextChange(new TextSpan(baseList.Span.End, 0), ", " + string.Join(", ", interfaces)));
+            }
+        }
+        else if (baseClass.Count + interfaces.Count > 0)
+        {
+            var at = primary.ParameterList?.Span.End ?? primary.TypeParameterList?.Span.End ?? primary.Identifier.Span.End;
+            Add(primaryId, new TextChange(new TextSpan(at, 0), " : " + string.Join(", ", baseClass.Concat(interfaces))));
         }
 
         var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
@@ -242,4 +308,7 @@ internal static class PartialEngine
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
         return plan.Complete(edited);
     }
+
+    private static bool HasDocComment(SyntaxNode declaration) =>
+        declaration.GetLeadingTrivia().Any(t => t.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) || t.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia));
 }
