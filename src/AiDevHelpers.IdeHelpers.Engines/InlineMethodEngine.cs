@@ -68,6 +68,11 @@ internal static class InlineMethodEngine
         var calls = new List<CallerEdit>();
         var changes = new Dictionary<DocumentId, List<TextChange>>();
         var parameterNames = symbol.Parameters.Select(p => p.Name).ToList();
+        // Only names that bind to a parameter are replaced: a member or a lambda parameter may share a parameter's name.
+        var parameterUses = body.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
+            .Select(id => (Node: id, Symbol: model!.GetSymbolInfo(id).Symbol as IParameterSymbol))
+            .Where(u => u.Symbol is not null && SymbolEqualityComparer.Default.Equals(u.Symbol.ContainingSymbol, symbol))
+            .ToDictionary(u => u.Node, u => u.Symbol!.Ordinal);
         foreach (var reference in references)
         {
             var document = solution.GetDocument(reference.DocumentId);
@@ -79,7 +84,7 @@ internal static class InlineMethodEngine
                 continue;
             }
 
-            var substituted = Substitute(body, parameterNames, call.ArgumentList.Arguments.Select(a => a.Expression).ToList(), model!, out var refusal);
+            var substituted = Substitute(body, parameterUses, parameterNames, call.ArgumentList.Arguments.Select(a => a.Expression).ToList(), out var refusal);
             if (refusal is not null)
             {
                 plan.Reasons.Add(refusal);
@@ -132,34 +137,39 @@ internal static class InlineMethodEngine
         return null;
     }
 
-    // The body with each parameter name replaced by its argument. An argument that is not a literal or a name is refused when the
-    // parameter is used more than once, since it would run more than once.
-    private static string Substitute(ExpressionSyntax body, IReadOnlyList<string> parameters, IReadOnlyList<ExpressionSyntax> arguments, SemanticModel model, out string? refusal)
+    // The body with each parameter use replaced by its argument. An argument that is not a literal or a name is refused when the
+    // parameter is used more than once, since it would run more than once, and one with side effects when it is never used.
+    private static string Substitute(
+        ExpressionSyntax body, IReadOnlyDictionary<IdentifierNameSyntax, int> uses, IReadOnlyList<string> parameters,
+        IReadOnlyList<ExpressionSyntax> arguments, out string? refusal)
     {
         refusal = null;
-        var uses = body.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
-            .Where(id => parameters.Contains(id.Identifier.ValueText, StringComparer.Ordinal))
-            .GroupBy(id => id.Identifier.ValueText, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         for (var i = 0; i < parameters.Count; i++)
         {
             var argument = arguments[i];
-            var simple = argument is LiteralExpressionSyntax or IdentifierNameSyntax;
-            if (!simple && uses.TryGetValue(parameters[i], out var count) && count > 1)
+            var count = uses.Values.Count(ordinal => ordinal == i);
+            if (count > 1 && argument is not (LiteralExpressionSyntax or IdentifierNameSyntax))
             {
                 refusal = Strings.Format("InlineArgumentRepeated", parameters[i]);
                 return "";
             }
+
+            if (count == 0 && !CallSiteRewriter.IsSideEffectFree(argument))
+            {
+                refusal = Strings.Format("InlineArgumentUnused", parameters[i]);
+                return "";
+            }
         }
 
-        var rewritten = body.ReplaceNodes(body.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
-            .Where(id => parameters.Contains(id.Identifier.ValueText, StringComparer.Ordinal)),
-            (original, _) =>
-            {
-                var index = parameters.ToList().IndexOf(original.Identifier.ValueText);
-                var argument = arguments[index];
-                return SyntaxFactory.ParseExpression(argument.WithoutTrivia().ToString());
-            });
+        var rewritten = body.ReplaceNodes(uses.Keys, (original, _) =>
+        {
+            var argument = arguments[uses[original]].WithoutTrivia();
+            var text = argument.ToString();
+            // Anything that binds more loosely than a primary expression is parenthesised, so the body keeps its meaning.
+            var primary = argument is LiteralExpressionSyntax or IdentifierNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax
+                or ElementAccessExpressionSyntax or ParenthesizedExpressionSyntax or ThisExpressionSyntax or ObjectCreationExpressionSyntax { Initializer: null };
+            return SyntaxFactory.ParseExpression(primary ? text : "(" + text + ")");
+        });
         return rewritten.WithoutTrivia().ToString();
     }
 }

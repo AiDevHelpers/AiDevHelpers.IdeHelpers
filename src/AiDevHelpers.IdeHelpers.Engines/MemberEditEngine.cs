@@ -547,6 +547,7 @@ internal static class MemberEditEngine
             Name = property.Identifier.ValueText,
             Type = property.Type.ToString(),
             Accessibility = Accessibility(property),
+            Modifiers = string.Join(" ", property.Modifiers.Where(m => !AccessKinds.Contains(m.Kind()) && !m.IsKind(SyntaxKind.RequiredKeyword)).Select(m => m.ValueText)),
             Backing = edit.Backing,
             Setter = edit.Setter ?? (set is null ? "none" : (set.Modifiers.Count > 0 ? set.Modifiers + " " : "") + set.Keyword.ValueText),
             Required = property.Modifiers.Any(m => m.IsKind(SyntaxKind.RequiredKeyword)),

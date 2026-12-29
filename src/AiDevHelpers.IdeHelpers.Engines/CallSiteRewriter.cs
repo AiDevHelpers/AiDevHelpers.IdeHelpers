@@ -97,13 +97,17 @@ internal static class CallSiteRewriter
             var model = await document.GetSemanticModelAsync().ConfigureAwait(false);
             var reduced = model is not null && call is InvocationExpressionSyntax invocation
                 && model.GetSymbolInfo(invocation).Symbol is IMethodSymbol { ReducedFrom: not null }
-                && invocation.Expression is MemberAccessExpressionSyntax;
+                && invocation.Expression is MemberAccessExpressionSyntax or MemberBindingExpressionSyntax;
 
             var (argumentList, arguments) = parts.Value;
             var old = new Arg?[method.Parameters.Length];
             if (reduced)
             {
-                old[0] = new Arg(null, ((MemberAccessExpressionSyntax)((InvocationExpressionSyntax)call).Expression).Expression);
+                // In "x?.Method(...)" the receiver stands before the "?.".
+                var receiver = ((InvocationExpressionSyntax)call).Expression is MemberAccessExpressionSyntax access
+                    ? access.Expression
+                    : call.Ancestors().OfType<ConditionalAccessExpressionSyntax>().First().Expression;
+                old[0] = new Arg(null, receiver);
             }
 
             var refusal = (string?)null;
@@ -308,7 +312,7 @@ internal static class CallSiteRewriter
         argument.RefKindKeyword.IsKind(SyntaxKind.None) ? "" : argument.RefKindKeyword.ValueText + " ";
 
     // Literals, names and defaults cannot change anything when dropped; anything else is refused.
-    private static bool IsSideEffectFree(ExpressionSyntax expression) =>
+    internal static bool IsSideEffectFree(ExpressionSyntax expression) =>
         expression is LiteralExpressionSyntax or IdentifierNameSyntax or DefaultExpressionSyntax or ThisExpressionSyntax
         || expression is MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax or IdentifierNameSyntax };
 

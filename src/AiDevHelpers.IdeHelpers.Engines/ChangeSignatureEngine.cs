@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace AiDevHelpers.IdeHelpers.Engines;
 
@@ -62,12 +63,14 @@ internal static class ChangeSignatureEngine
         }
 
         var list = SyntaxFactory.ParseParameterList("(" + string.Join(", ", newParameters.Select(p => p.Declaration)) + ")");
-        var newMethodText = ChangeSignatureHeader.NewText(declaration, list.ToString(), header);
 
-        // Call sites are rewritten before the method is planned. References inside the method itself are covered by its new text.
+        // Call sites are rewritten before the method is planned. Recursive calls are part of the method, so they go into its new text.
         var references = await MethodEditEngine.CollectReferencesAsync(solution, method).ConfigureAwait(false);
-        references.RemoveAll(r => r.DocumentId == target.DocumentId && target.Declaration.Span.Contains(r.Span));
+        var inside = references.Where(r => r.DocumentId == target.DocumentId && target.Declaration.Span.Contains(r.Span)).ToList();
+        references.RemoveAll(inside.Contains);
         var (edits, uncovered) = await CallSiteRewriter.RewriteAsync(solution, method, references, newParameters).ConfigureAwait(false);
+        var (recursive, uncoveredInside) = await CallSiteRewriter.RewriteAsync(solution, method, inside, newParameters).ConfigureAwait(false);
+        uncovered.AddRange(uncoveredInside);
         if (uncovered.Count > 0)
         {
             plan.Uncovered.AddRange(uncovered);
@@ -75,6 +78,20 @@ internal static class ChangeSignatureEngine
             return plan;
         }
 
+        var root = declaration.SyntaxTree.GetRoot();
+        var bodyChanges = recursive.Select(edit =>
+        {
+            var reference = inside.First(r => r.Line == edit.Line && r.Column == edit.Column);
+            return new TextChange(CallSiteRewriter.CallOf(root.FindToken(reference.Span.Start))!.Span, edit.NewText);
+        }).OrderBy(c => c.Span.Start).ToList();
+        if (bodyChanges.Zip(bodyChanges.Skip(1), (first, second) => first.Span.End > second.Span.Start).Any(overlaps => overlaps))
+        {
+            // A recursive call inside another one's arguments cannot be rewritten both at once.
+            plan.Reasons.Add(Strings.Format("MethodEditUncovered", inside.Count));
+            return plan;
+        }
+
+        var newMethodText = ChangeSignatureHeader.NewText(declaration, list.ToString(), header, bodyChanges);
         return await MethodEditEngine.PlanAsync(solution, file, line, column, newMethodText, edits, docs, null).ConfigureAwait(false);
     }
 

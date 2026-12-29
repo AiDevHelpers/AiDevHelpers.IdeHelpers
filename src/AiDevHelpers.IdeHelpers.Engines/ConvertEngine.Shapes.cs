@@ -62,16 +62,21 @@ internal static partial class ConvertEngine
                 return plan;
             }
 
-            var getter = declaration.ExpressionBody?.Expression.ToString()
-                ?? declaration.AccessorList?.Accessors.FirstOrDefault()?.Body?.Statements.OfType<ReturnStatementSyntax>().FirstOrDefault()?.Expression?.ToString();
-            if (getter is null)
+            // A lone return becomes an expression body; any other block moves to the method whole, so no statement is lost.
+            var accessor = declaration.AccessorList?.Accessors.FirstOrDefault();
+            var block = accessor?.Body;
+            var getter = (declaration.ExpressionBody ?? accessor?.ExpressionBody)?.Expression.ToString()
+                ?? (block is { Statements.Count: 1 } && block.Statements[0] is ReturnStatementSyntax { Expression: { } value } ? value.ToString() : null);
+            if (getter is null && block is null)
             {
                 plan.Reasons.Add(Strings.Get("ConvertPropertyShape"));
                 return plan;
             }
 
+            var attributes = string.Concat(declaration.AttributeLists.Select(l => l.ToString() + " "));
             var access = declaration.Modifiers.ToString();
-            var methodText = access + " " + property.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) + " Get" + property.Name + "() => " + getter + ";";
+            var methodText = attributes + access + " " + property.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) + " Get" + property.Name + "()"
+                + (getter is null ? " " + block!.ToString() : " => " + getter + ";");
             var changes = new Dictionary<DocumentId, List<TextChange>> { [documentId] = new List<TextChange> { new TextChange(declaration.Span, methodText) } };
             var refs = await MethodEditEngine.CollectReferencesAsync(solution, property).ConfigureAwait(false);
             refs.RemoveAll(r => r.DocumentId == documentId && declaration.Span.Contains(r.Span));
@@ -95,6 +100,7 @@ internal static partial class ConvertEngine
             }
 
             var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
+            edited = await EditChecks.FormatFileAsync(edited, documentId, plan).ConfigureAwait(false);
             await EditChecks.CheckNewDiagnosticsAsync(solution, edited, changes.Keys, plan).ConfigureAwait(false);
             plan.Files.AddRange(changes.Keys.Select(id => solution.GetDocument(id)!.FilePath ?? id.ToString()));
             plan.Warnings.Add(Strings.Format("ConvertPropertyToMethodDone", property.Name, refs.Count));

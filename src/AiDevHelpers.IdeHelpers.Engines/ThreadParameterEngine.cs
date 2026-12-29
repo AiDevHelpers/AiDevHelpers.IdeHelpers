@@ -58,7 +58,7 @@ internal static class ThreadParameterEngine
         queue.Enqueue(method);
         var references = new List<MethodEditEngine.Reference>();
         var seen = new HashSet<(DocumentId, int)>();
-        var calls = new List<(MethodEditEngine.Reference Reference, InvocationExpressionSyntax Invocation, string Value)>();
+        var calls = new List<(MethodEditEngine.Reference Reference, InvocationExpressionSyntax Invocation, string Value, bool Omits)>();
         while (queue.Count > 0)
         {
             var current = queue.Dequeue();
@@ -108,7 +108,9 @@ internal static class ThreadParameterEngine
                     value = valueAtTop;
                 }
 
-                calls.Add((reference, invocation, value));
+                // A call that leaves optional parameters out must name the new argument, or it binds to one of them.
+                var omits = model.GetSymbolInfo(invocation).Symbol is IMethodSymbol called && invocation.ArgumentList.Arguments.Count < called.Parameters.Length;
+                calls.Add((reference, invocation, value, omits));
             }
         }
 
@@ -152,7 +154,7 @@ internal static class ThreadParameterEngine
         }
 
         var callerEdits = new List<CallerEdit>();
-        foreach (var (reference, invocation, value) in calls)
+        foreach (var (reference, invocation, value, omits) in calls)
         {
             if (invocation.ArgumentList is null)
             {
@@ -160,7 +162,7 @@ internal static class ThreadParameterEngine
             }
 
             var arguments = invocation.ArgumentList.Arguments.Select(a => a.ToString()).ToList();
-            var named = invocation.ArgumentList.Arguments.Any(a => a.NameColon is not null);
+            var named = omits || invocation.ArgumentList.Arguments.Any(a => a.NameColon is not null);
             arguments.Add(named ? addedName + ": " + value : value);
             var text = invocation.ToString();
             var start = invocation.ArgumentList.SpanStart - invocation.SpanStart;

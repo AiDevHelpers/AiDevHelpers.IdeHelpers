@@ -99,7 +99,14 @@ internal static class GenerateConstructorEngine
         var changes = new Dictionary<DocumentId, List<TextChange>> { [documentId!] = new List<TextChange> { change } };
         var edited = await MethodEditEngine.ApplyAsync(solution, changes, plan.Divergent).ConfigureAwait(false);
         edited = await EditChecks.FormatFileAsync(edited, documentId!, plan).ConfigureAwait(false);
-        await EditChecks.CheckNewDiagnosticsAsync(solution, edited, new[] { documentId! }, plan).ConfigureAwait(false);
+        // A first constructor removes the implicit one, so every file that uses or creates the type is checked too.
+        var users = new List<DocumentId> { documentId! };
+        foreach (var used in symbol.InstanceConstructors.Cast<ISymbol>().Append(symbol))
+        {
+            users.AddRange((await MethodEditEngine.CollectReferencesAsync(solution, used).ConfigureAwait(false)).Select(r => r.DocumentId));
+        }
+
+        await EditChecks.CheckNewDiagnosticsAsync(solution, edited, users, plan).ConfigureAwait(false);
         plan.Files.Add(document.FilePath ?? file);
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
         return plan.Complete(edited);

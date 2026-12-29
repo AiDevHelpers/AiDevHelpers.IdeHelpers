@@ -165,17 +165,25 @@ internal static class EditTypeEngine
         TypeDeclarationSyntax declaration, IEnumerable<string> modifiers, IReadOnlyList<string>? bases, string? typeParameters, string? constraints, string attributePrefix)
     {
         var start = declaration.Modifiers.Count > 0 ? declaration.Modifiers[0].SpanStart : declaration.Keyword.SpanStart;
-        var end = declaration.OpenBraceToken.SpanStart;
+        // A record may end in ";" with no braces.
+        var braceless = declaration.OpenBraceToken.IsKind(SyntaxKind.None) || declaration.OpenBraceToken.IsMissing;
+        var end = braceless ? declaration.SemicolonToken.SpanStart : declaration.OpenBraceToken.SpanStart;
+        var keyword = declaration.Keyword.ValueText;
+        if (declaration is RecordDeclarationSyntax record && !record.ClassOrStructKeyword.IsKind(SyntaxKind.None))
+        {
+            keyword += " " + record.ClassOrStructKeyword.ValueText;
+        }
         var baseText = bases is not null
             ? (bases.Count > 0 ? " : " + string.Join(", ", bases) : "")
             : declaration.BaseList is { } list ? " " + list.ToString() : "";
         var constraintText = constraints is null
             ? string.Concat(declaration.ConstraintClauses.Select(c => " " + c.ToString()))
             : constraints.Trim().Length == 0 ? "" : " " + constraints.Trim();
-        var header = attributePrefix + string.Join(" ", modifiers.Append(declaration.Keyword.ValueText))
+        var header = attributePrefix + string.Join(" ", modifiers.Append(keyword))
             + " " + declaration.Identifier.ValueText
             + (typeParameters ?? declaration.TypeParameterList?.ToString() ?? "")
-            + baseText + constraintText + " ";
+            + (declaration.ParameterList?.ToString() ?? "")
+            + baseText + constraintText + (braceless ? "" : " ");
         return new TextChange(TextSpan.FromBounds(start, end), header);
     }
 }

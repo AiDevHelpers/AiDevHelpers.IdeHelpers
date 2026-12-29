@@ -60,6 +60,13 @@ internal static class ExtractValueEngine
             return plan;
         }
 
+        // A constant is computed by the compiler, so only a variable can change when the expression runs.
+        if (kind == "variable" && RunsSometimes(target, statement))
+        {
+            plan.Reasons.Add(Strings.Get("ExtractValueConditional"));
+            return plan;
+        }
+
         string declaration;
         if (kind == "constant")
         {
@@ -101,5 +108,33 @@ internal static class ExtractValueEngine
         plan.Warnings.Add(Strings.Format("ExtractValueDone", kind, name));
         plan.Warnings.Add(Strings.Get("MethodEditWarnUnseen"));
         return plan.Complete(edited);
+    }
+
+    // True when the statement does not evaluate the expression exactly once: a loop condition or increment, the right side of a
+    // short-circuit operator, a branch of a conditional or switch expression, or what follows "?.".
+    private static bool RunsSometimes(ExpressionSyntax target, StatementSyntax statement)
+    {
+        for (SyntaxNode node = target; node != statement; node = node.Parent!)
+        {
+            var skipped = node.Parent switch
+            {
+                BinaryExpressionSyntax binary => node == binary.Right
+                    && (binary.IsKind(SyntaxKind.LogicalAndExpression) || binary.IsKind(SyntaxKind.LogicalOrExpression) || binary.IsKind(SyntaxKind.CoalesceExpression)),
+                AssignmentExpressionSyntax assignment => node == assignment.Right && assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression),
+                ConditionalExpressionSyntax conditional => node != conditional.Condition,
+                ConditionalAccessExpressionSyntax access => node == access.WhenNotNull,
+                SwitchExpressionArmSyntax => true,
+                WhileStatementSyntax loop => node == loop.Condition,
+                DoStatementSyntax loop => node == loop.Condition,
+                ForStatementSyntax loop => node == loop.Condition || loop.Incrementors.Any(i => i == node),
+                _ => false,
+            };
+            if (skipped)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
