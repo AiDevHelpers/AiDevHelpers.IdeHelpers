@@ -182,7 +182,7 @@ internal static class TypeMoveEngine
                     mentions.Add((other.Id, otherRoot, other));
                 }
 
-                if (declaringDocuments.Contains(other.Id) || otherRoot is not CompilationUnitSyntax unit || !unit.Usings.Any(u => u.Alias is null && Regex.Replace(u.Name!.ToString(), @"\s+", "") == oldNamespace))
+                if (declaringDocuments.Contains(other.Id) || otherRoot is not CompilationUnitSyntax unit || !unit.Usings.Any(u => u.Alias is null && NamespaceUtil.Compact(u.Name!.ToString()) == oldNamespace))
                 {
                     continue;
                 }
@@ -284,7 +284,7 @@ internal static class TypeMoveEngine
             return null;
         }
 
-        var written = Regex.Replace(left.ToString(), @"\s+", "");
+        var written = NamespaceUtil.Compact(left.ToString());
         var leftmost = left;
         while (true)
         {
@@ -299,7 +299,6 @@ internal static class TypeMoveEngine
             else if (leftmost is AliasQualifiedNameSyntax la)
             {
                 leftmost = la.Name;
-                written = Regex.Replace(left.ToString(), @"\s+", "");
                 written = written.StartsWith("global::", StringComparison.Ordinal) ? written.Substring(8) : written;
                 break;
             }
@@ -317,7 +316,7 @@ internal static class TypeMoveEngine
     {
         var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
         var model = await document.GetSemanticModelAsync().ConfigureAwait(false);
-        var imported = new HashSet<string>(((CompilationUnitSyntax)root!).Usings.Where(u => u.Alias is null).Select(u => Regex.Replace(u.Name!.ToString(), @"\s+", "")));
+        var imported = new HashSet<string>(((CompilationUnitSyntax)root!).Usings.Where(u => u.Alias is null).Select(u => NamespaceUtil.Compact(u.Name!.ToString())));
         var needed = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var id in root!.DescendantNodes().OfType<IdentifierNameSyntax>().Where(i => !i.Ancestors().OfType<UsingDirectiveSyntax>().Any() && !IsQualified(i)))
         {
