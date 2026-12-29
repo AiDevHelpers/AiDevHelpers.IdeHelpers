@@ -81,7 +81,6 @@ internal static class AsyncEngine
             }
 
             var references = await MethodEditEngine.CollectReferencesAsync(solution, method).ConfigureAwait(false);
-            references.RemoveAll(r => r.DocumentId == declarationDocument && declaration.Span.Contains(r.Span));
             foreach (var reference in references)
             {
                 var refDocument = solution.GetDocument(reference.DocumentId);
@@ -94,14 +93,20 @@ internal static class AsyncEngine
                     continue;
                 }
 
-                var callText = call.ToString();
-                if (suffix && level == 0)
+                // "await" and the new name are separate changes, so a call inside another call's arguments does not overlap it.
+                var rename = suffix && level == 0;
+                if (rename && reference.Span.Start == call.SpanStart)
                 {
-                    var offset = reference.Span.Start - call.SpanStart;
-                    callText = callText.Substring(0, offset) + newName + callText.Substring(offset + symbol.Name.Length);
+                    Add(reference.DocumentId, new TextChange(reference.Span, "await " + newName));
                 }
-
-                Add(reference.DocumentId, new TextChange(call.Span, "await " + callText));
+                else
+                {
+                    Add(reference.DocumentId, new TextChange(new TextSpan(call.SpanStart, 0), "await "));
+                    if (rename)
+                    {
+                        Add(reference.DocumentId, new TextChange(reference.Span, newName));
+                    }
+                }
                 var caller = call.Ancestors().FirstOrDefault(a => a is MethodDeclarationSyntax or LocalFunctionStatementSyntax or ConstructorDeclarationSyntax or AccessorDeclarationSyntax or PropertyDeclarationSyntax);
                 if (caller is not MethodDeclarationSyntax callerDeclaration || refModel.GetDeclaredSymbol(callerDeclaration) is not IMethodSymbol callerSymbol)
                 {

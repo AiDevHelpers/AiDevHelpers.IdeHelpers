@@ -63,9 +63,10 @@ internal static class ChangeSignatureHeader
     }
 
     /// <summary>The declaration's text with its parameter list and header rewritten. Used when the method is planned alone.</summary>
-    public static string NewText(MethodDeclarationSyntax declaration, string parameterList, HeaderChange header)
+    public static string NewText(MethodDeclarationSyntax declaration, string parameterList, HeaderChange header, IEnumerable<TextChange>? bodyChanges = null)
     {
         var changes = new List<TextChange> { new TextChange(declaration.ParameterList.Span, parameterList) };
+        changes.AddRange(bodyChanges ?? Enumerable.Empty<TextChange>());
         if (TextChangeFor(declaration, header) is { } headerChange)
         {
             changes.Add(headerChange);
