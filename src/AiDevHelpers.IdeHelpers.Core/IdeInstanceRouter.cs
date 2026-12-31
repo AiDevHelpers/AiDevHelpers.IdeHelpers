@@ -231,8 +231,10 @@ public static class IdeInstanceRouter
         {
             var reason = ex is UnauthorizedAccessException
                 ? "the instance's pipe refused this client (often a process running at a different elevation)"
-                : ex.Message;
-            // A timeout means the process is still there but not answering (busy or hung), not that it is gone.
+                : ex is TimeoutException
+                    ? $"unresponsive, it did not answer in time ({ex.Message})"
+                    : ex.Message;
+            // A timeout means the process is still there but not answering (hung or stalled), not that it is gone.
             var busy = ex is TimeoutException;
             return JsonConvert.SerializeObject(new
             {
