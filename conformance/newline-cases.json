@@ -1,0 +1,30 @@
+{
+  "comment": "Shared replace cases for newline-aware matching. Each case gives the file bytes as hex, the edits in order, and either the exact bytes after a successful apply (with the match count) or refused: the file must stay byte-identical. Core, the VS Code bridge and the VS bridge load this file; a missing file or zero cases fails their tests.",
+  "cases": [
+    { "name": "lf_on_crlf", "inputHex": "610d0a620d0a63", "edits": [ { "oldText": "a\nb", "newText": "x\ny" } ], "expect": { "hex": "780d0a790d0a63", "matches": 1 } },
+    { "name": "crlf_on_lf", "inputHex": "610a620a", "edits": [ { "oldText": "a\r\nb", "newText": "x" } ], "expect": { "hex": "780a", "matches": 1 } },
+    { "name": "mixed_occurrence_0", "inputHex": "780d0a790a780d0a", "edits": [ { "oldText": "x", "newText": "q" } ], "expect": { "hex": "710d0a790a710d0a", "matches": 2 } },
+    { "name": "mixed_occurrence_2", "inputHex": "780d0a790a780d0a", "edits": [ { "oldText": "x", "newText": "z", "occurrence": 2 } ], "expect": { "hex": "780d0a790a7a0d0a", "matches": 2 } },
+    { "name": "oldtext_ends_in_cr_refused", "inputHex": "610d0a62", "edits": [ { "oldText": "a\r", "newText": "z" } ], "expect": { "refused": true } },
+    { "name": "oldtext_starts_with_lf_of_crlf_refused", "inputHex": "610d0a620d0a", "edits": [ { "oldText": "\nb", "newText": "z" } ], "expect": { "refused": true } },
+    { "name": "bare_cr_in_oldtext_finds_nothing", "inputHex": "610a62", "edits": [ { "oldText": "a\rb", "newText": "z" } ], "expect": { "refused": true } },
+    { "name": "overlap_occurrence_2", "inputHex": "61616161", "edits": [ { "oldText": "aa", "newText": "X", "occurrence": 2 } ], "expect": { "hex": "616158", "matches": 2 } },
+    { "name": "overlap_occurrence_3_refused", "inputHex": "61616161", "edits": [ { "oldText": "aa", "newText": "X", "occurrence": 3 } ], "expect": { "refused": true } },
+    { "name": "tie_takes_crlf", "inputHex": "610d0a620a63", "edits": [ { "oldText": "a\nb\nc", "newText": "1\n2\n3" } ], "expect": { "hex": "310d0a320d0a33", "matches": 1 } },
+    { "name": "no_endings_take_lf", "inputHex": "616263", "edits": [ { "oldText": "abc", "newText": "x\ny" } ], "expect": { "hex": "780a79", "matches": 1 } },
+    { "name": "one_line_takes_its_terminator", "inputHex": "610d0a620a63", "edits": [ { "oldText": "a", "newText": "x\ny" } ], "expect": { "hex": "780d0a790d0a620a63", "matches": 1 } },
+    { "name": "last_line_without_terminator_takes_majority", "inputHex": "610a620d0a63", "edits": [ { "oldText": "c", "newText": "x\ny" } ], "expect": { "hex": "610a620d0a780d0a79", "matches": 1 } },
+    { "name": "uniform_multiline_takes_crlf", "inputHex": "610d0a620d0a63", "edits": [ { "oldText": "a\nb", "newText": "x\ny\nz" } ], "expect": { "hex": "780d0a790d0a7a0d0a63", "matches": 1 } },
+    { "name": "mixed_multiline_takes_file_majority", "inputHex": "610d0a620a630d0a", "edits": [ { "oldText": "a\nb\nc", "newText": "1\n2" } ], "expect": { "hex": "310d0a320d0a", "matches": 1 } },
+    { "name": "trailing_newline_kept", "inputHex": "610d0a620d0a", "edits": [ { "oldText": "b", "newText": "B" } ], "expect": { "hex": "610d0a420d0a", "matches": 1 } },
+    { "name": "non_ascii_before_match_keeps_offsets", "inputHex": "f09f98800d0a62", "edits": [ { "oldText": "b", "newText": "c" } ], "expect": { "hex": "f09f98800d0a63", "matches": 1 } },
+    { "name": "utf16be_bom_replace", "inputHex": "feff0061000d000a0062", "edits": [ { "oldText": "a\nb", "newText": "x" } ], "expect": { "hex": "feff0078", "matches": 1 } },
+    { "name": "utf16be_odd_length_refused", "inputHex": "feff006100", "edits": [ { "oldText": "a", "newText": "b" } ], "expect": { "refused": true } },
+    { "name": "utf32_le_bom_refused", "inputHex": "fffe000061000000", "edits": [ { "oldText": "a", "newText": "b" } ], "expect": { "refused": true } },
+    { "name": "utf32_be_bom_refused", "inputHex": "0000feff00000061", "edits": [ { "oldText": "a", "newText": "b" } ], "expect": { "refused": true } },
+    { "name": "invalid_utf8_refused", "inputHex": "61ff62", "edits": [ { "oldText": "a", "newText": "b" } ], "expect": { "refused": true } },
+    { "name": "nul_refused", "inputHex": "610062", "edits": [ { "oldText": "a", "newText": "b" } ], "expect": { "refused": true } },
+    { "name": "lone_cr_refused", "inputHex": "610d62", "edits": [ { "oldText": "a", "newText": "b" } ], "expect": { "refused": true } },
+    { "name": "batch_stops_at_first_failure_and_writes_nothing", "inputHex": "616263", "edits": [ { "oldText": "a", "newText": "x" }, { "oldText": "zzz", "newText": "y" } ], "expect": { "refused": true } }
+  ]
+}

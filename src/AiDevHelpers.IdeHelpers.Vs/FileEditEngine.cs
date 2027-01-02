@@ -18,19 +18,33 @@ public static class FileEditEngine
         public const string Utf8 = "utf8";
         public const string Utf16Le = "utf16le";
         public const string Utf16Be = "utf16be";
+        public const string Utf32Le = "utf32le";
+        public const string Utf32Be = "utf32be";
     }
 
     public readonly record struct BomInfo(string Encoding, int BomLength);
 
-    public readonly record struct Edit(string OldText, string NewText, int Occurrence);
+    // Insert is null for a replace. "before" or "after" makes the edit an insert: NewText is the content added at the start or end of
+    // the matched anchor (OldText), and the anchor's own bytes are never rewritten. An insert uses occurrence N, or the first match.
+    public readonly record struct Edit(string OldText, string NewText, int Occurrence, string? Insert = null);
 
     public readonly record struct ApplyResult(string Text, int Matches);
 
     public readonly record struct ReplaceResult(bool Applied, string File, int Matches, int LinesChanged, string? BackupPath);
 
-    // Reads the byte order mark. No BOM means UTF-8.
+    // Reads the byte order mark. No BOM means UTF-8. UTF-32 marks are read so they can be refused by name.
     public static BomInfo DetectBom(byte[] bytes)
     {
+        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0 && bytes[3] == 0)
+        {
+            return new BomInfo(Encodings.Utf32Le, 4);
+        }
+
+        if (bytes.Length >= 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+        {
+            return new BomInfo(Encodings.Utf32Be, 4);
+        }
+
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
         {
             return new BomInfo(Encodings.Utf8, 3);
@@ -50,8 +64,10 @@ public static class FileEditEngine
     }
 
     // Applies the edits in order. Each edit needs at least one match. occurrence 0 replaces every match, N replaces only the Nth.
+    // Matching and writing follow the newline rules in the comment above FindAll: the same as FileEditHelper's engine.
     public static ApplyResult ApplyEdits(string text, IReadOnlyList<Edit> edits)
     {
+        var majority = MajorityEnding(text);
         var current = text;
         var total = 0;
         foreach (var edit in edits)
@@ -61,44 +77,195 @@ public static class FileEditEngine
                 throw new InvalidOperationException(Strings.Get("FileEditEmptyOldText"));
             }
 
-            var positions = new List<int>();
-            for (var from = 0; ;)
-            {
-                var at = current.IndexOf(edit.OldText, from, StringComparison.Ordinal);
-                if (at < 0)
-                {
-                    break;
-                }
-
-                positions.Add(at);
-                from = at + edit.OldText.Length;
-            }
-
-            if (positions.Count == 0)
+            var found = FindAll(current, edit.OldText);
+            if (found.Count == 0)
             {
                 throw new InvalidOperationException(Strings.Format("FileEditNoMatch", edit.OldText));
             }
 
-            total += positions.Count;
-            var chosen = edit.Occurrence == 0
-                ? positions
-                : edit.Occurrence <= positions.Count
-                    ? new List<int> { positions[edit.Occurrence - 1] }
-                    : new List<int>();
-            if (chosen.Count == 0)
+            total += found.Count;
+            if (edit.Insert is not null)
             {
-                throw new InvalidOperationException(Strings.Format("FileEditOccurrenceMissing", positions.Count, edit.Occurrence));
+                if (edit.Insert != "before" && edit.Insert != "after")
+                {
+                    throw new ArgumentException(Strings.Format("FileEditBadInsert", edit.Insert));
+                }
+
+                var anchorNumber = edit.Occurrence > 0 ? edit.Occurrence : 1;
+                if (anchorNumber > found.Count)
+                {
+                    throw new InvalidOperationException(Strings.Format("FileEditOccurrenceMissing", found.Count, anchorNumber));
+                }
+
+                var anchor = found[anchorNumber - 1];
+                var content = FoldEditText(edit.NewText).Replace("\n", EndingFor(current, anchor, majority));
+                var at = edit.Insert == "before" ? anchor.Start : anchor.Start + anchor.Length;
+                current = current.Substring(0, at) + content + current.Substring(at);
+                continue;
             }
 
-            // Replace from the end so earlier positions stay valid.
-            for (var i = chosen.Count - 1; i >= 0; i--)
+            var chosen = edit.Occurrence == 0
+                ? found
+                : edit.Occurrence <= found.Count
+                    ? new List<Span> { found[edit.Occurrence - 1] }
+                    : new List<Span>();
+            if (chosen.Count == 0)
             {
-                var at = chosen[i];
-                current = current.Substring(0, at) + edit.NewText + current.Substring(at + edit.OldText.Length);
+                throw new InvalidOperationException(Strings.Format("FileEditOccurrenceMissing", found.Count, edit.Occurrence));
             }
+
+            var before = current;
+            var replacement = FoldEditText(edit.NewText);
+            current = Splice(before, chosen, span => replacement.Replace("\n", EndingFor(before, span, majority)));
         }
 
         return new ApplyResult(current, total);
+    }
+
+    // Newline rules. Matching runs over normalized text in which each CRLF is one LF, so an LF in an edit matches a CRLF in the
+    // file. A match never begins inside a CRLF pair: an edit that starts with an LF does not match the LF of a CRLF. A bare CR in an
+    // edit matches nothing, because a file with a lone CR is refused before it is matched. Matches do not overlap.
+    private readonly record struct Span(int Start, int Length);
+
+    // Each CRLF in the text becomes one LF. Map[i] is the original index of normalized character i; the last entry is the length.
+    private static (string Text, int[] Map) Normalize(string original)
+    {
+        var sb = new StringBuilder(original.Length);
+        var map = new List<int>(original.Length + 1);
+        for (var i = 0; i < original.Length; i++)
+        {
+            if (original[i] == '\r' && i + 1 < original.Length && original[i + 1] == '\n')
+            {
+                sb.Append('\n');
+                map.Add(i);
+                i++;
+                continue;
+            }
+
+            sb.Append(original[i]);
+            map.Add(i);
+        }
+
+        map.Add(original.Length);
+        return (sb.ToString(), map.ToArray());
+    }
+
+    private static string FoldEditText(string value) => value.Replace("\r\n", "\n");
+
+    // Every non-overlapping match, left to right, as spans of the original text.
+    private static List<Span> FindAll(string original, string oldText)
+    {
+        var spans = new List<Span>();
+        var folded = FoldEditText(oldText);
+        if (folded.Length == 0)
+        {
+            return spans;
+        }
+
+        var norm = Normalize(original);
+        var idx = norm.Text.IndexOf(folded, 0, StringComparison.Ordinal);
+        while (idx >= 0)
+        {
+            var start = norm.Map[idx];
+            var insidePair = oldText[0] == '\n' && original[start] == '\r';
+            if (!insidePair)
+            {
+                var end = norm.Map[idx + folded.Length];
+                spans.Add(new Span(start, end - start));
+            }
+
+            idx = norm.Text.IndexOf(folded, idx + folded.Length, StringComparison.Ordinal);
+        }
+
+        return spans;
+    }
+
+    private static int CountCrlf(string text)
+    {
+        var count = 0;
+        for (var i = 0; i + 1 < text.Length; i++)
+        {
+            if (text[i] == '\r' && text[i + 1] == '\n')
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static int CountLf(string text)
+    {
+        var count = 0;
+        foreach (var c in text)
+        {
+            if (c == '\n')
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    // The file's own ending by majority: CRLF on a tie, LF when it has no line breaks.
+    private static string MajorityEnding(string original)
+    {
+        var crlf = CountCrlf(original);
+        var lf = CountLf(original) - crlf;
+        if (crlf == 0 && lf == 0)
+        {
+            return "\n";
+        }
+
+        return crlf >= lf ? "\r\n" : "\n";
+    }
+
+    // The ending the written text takes for a matched region. A one-line region takes its line's terminator; a region on a last line
+    // with no terminator takes the file's majority. A multi-line region takes its own ending when uniform, else the file's majority.
+    private static string EndingFor(string original, Span span, string majority)
+    {
+        var regionEnd = span.Start + span.Length;
+        var region = original.Substring(span.Start, span.Length);
+        if (region.IndexOf('\n') < 0)
+        {
+            var next = original.IndexOf('\n', regionEnd);
+            if (next < 0)
+            {
+                return majority;
+            }
+
+            return next > 0 && original[next - 1] == '\r' ? "\r\n" : "\n";
+        }
+
+        var crlf = CountCrlf(region);
+        var lf = CountLf(region) - crlf;
+        if (crlf > 0 && lf == 0)
+        {
+            return "\r\n";
+        }
+
+        if (lf > 0 && crlf == 0)
+        {
+            return "\n";
+        }
+
+        return majority;
+    }
+
+    private static string Splice(string text, List<Span> spans, Func<Span, string> replacement)
+    {
+        var sb = new StringBuilder(text.Length);
+        var pos = 0;
+        foreach (var span in spans)
+        {
+            sb.Append(text, pos, span.Start - pos);
+            sb.Append(replacement(span));
+            pos = span.Start + span.Length;
+        }
+
+        sb.Append(text, pos, text.Length - pos);
+        return sb.ToString();
     }
 
     // Plans or applies one file's edits. A plan writes nothing. An apply writes a byte-exact backup first, then the new text atomically.
@@ -300,7 +467,7 @@ public static class FileEditEngine
         }
     }
 
-    // Strict: bytes that do not decode would come back as U+FFFD when written, and a NUL marks a binary file.
+    // Removes a temp file, ignoring a file that is already gone or still locked.
     private static void TryDelete(string path)
     {
         try
@@ -334,23 +501,50 @@ public static class FileEditEngine
         }
     }
 
+    // Strict decode, the one refusal list shared with the VS Code bridge and Core: UTF-32, bytes that do not decode (they would come
+    // back as U+FFFD), a NUL (a binary file), and a lone CR (not part of a CRLF). Each throws FileEditNotText.
     private static string Decode(byte[] body, string encoding)
     {
+        if (encoding is Encodings.Utf32Le or Encodings.Utf32Be)
+        {
+            throw new InvalidOperationException(Strings.Get("FileEditNotText"));
+        }
+
         Encoding strict = encoding switch
         {
             Encodings.Utf16Le => new UnicodeEncoding(false, false, true),
             Encodings.Utf16Be => new UnicodeEncoding(true, false, true),
             _ => new UTF8Encoding(false, true),
         };
+        string text;
         try
         {
-            var text = strict.GetString(body);
-            return text.IndexOf('\0') < 0 ? text : throw new InvalidOperationException(Strings.Get("FileEditNotText"));
+            text = strict.GetString(body);
         }
-        catch (DecoderFallbackException ex)
+        catch (Exception ex) when (ex is DecoderFallbackException or ArgumentException)
         {
             throw new InvalidOperationException(Strings.Get("FileEditNotText"), ex);
         }
+
+        if (text.IndexOf('\0') >= 0 || HasLoneCr(text))
+        {
+            throw new InvalidOperationException(Strings.Get("FileEditNotText"));
+        }
+
+        return text;
+    }
+
+    private static bool HasLoneCr(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\r' && (i + 1 >= text.Length || text[i + 1] != '\n'))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string DecodeForReading(byte[] body, string encoding) => encoding switch

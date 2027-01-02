@@ -179,7 +179,8 @@ public sealed partial class IdeActions
             edits.Add(new FileEditEngine.Edit(
                 (string?)edit["oldText"] ?? string.Empty,
                 (string?)edit["newText"] ?? string.Empty,
-                occurrence));
+                occurrence,
+                (string?)edit["insert"]));
         }
 
         var root = OptionalString(args, "root") ?? Path.GetDirectoryName(dte.Solution.FullName);
