@@ -73,7 +73,7 @@ public static class IdeInstanceRouter
         VsInstance? target;
         if (!string.IsNullOrWhiteSpace(solutionPath))
         {
-            var matches = instances.Where(i => PathCompare.Same(i.SolutionPath, solutionPath)).ToList();
+            var matches = instances.Where(i => SolutionMatch.Matches(i.SolutionPath, solutionPath)).ToList();
             if (matches.Count == 0)
             {
                 return Error($"No open Visual Studio instance has '{solutionPath}' open.", instances);
