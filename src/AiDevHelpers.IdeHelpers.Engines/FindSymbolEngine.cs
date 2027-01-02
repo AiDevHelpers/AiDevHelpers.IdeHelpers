@@ -58,13 +58,16 @@ public static class FindSymbolEngine
         "class", "struct", "interface", "record", "enum", "delegate",
     };
 
+    /// <summary>Finds declarations. Throws <see cref="OperationCanceledException"/> when <paramref name="cancellation"/> is signalled
+    /// between its phases, so a timed-out lookup stops instead of running to completion.</summary>
     public static FindSymbolResult Find(
         string source,
         string name,
         int? line,
         int? column,
         string? kind,
-        string? containingType)
+        string? containingType,
+        CancellationToken cancellation = default)
     {
         // A column is a position inside a line: refuse it without a line, and refuse bad input outright.
         if (string.IsNullOrEmpty(name)
@@ -76,9 +79,11 @@ public static class FindSymbolEngine
             return Empty(FindSymbolStatus.NoMatch);
         }
 
+        cancellation.ThrowIfCancellationRequested();
         var tree = CSharpSyntaxTree.ParseText(source);
         var root = tree.GetRoot();
         var text = tree.GetText();
+        cancellation.ThrowIfCancellationRequested();
         if (line is int checkedLine && checkedLine > text.Lines.Count)
         {
             return Empty(FindSymbolStatus.NoMatch);

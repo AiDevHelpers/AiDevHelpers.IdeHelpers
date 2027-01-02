@@ -13,7 +13,10 @@ public static class FindSymbolReply
 {
     public const string Capability = "findSymbol/1";
 
-    public static JObject Build(byte[] fileBytes, string name, int? line, int? column, string? kind, string? containingType)
+    /// <summary>The lookup timeout the bridges apply (plan 2, unit 2).</summary>
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(10);
+
+    public static JObject Build(byte[] fileBytes, string name, int? line, int? column, string? kind, string? containingType, CancellationToken cancellation = default)
     {
         string hash;
         using (var sha = SHA256.Create())
@@ -21,7 +24,7 @@ public static class FindSymbolReply
             hash = BitConverter.ToString(sha.ComputeHash(fileBytes)).Replace("-", string.Empty).ToLowerInvariant();
         }
         var text = Decode(fileBytes);
-        var result = FindSymbolEngine.Find(text, name, line, column, kind, containingType);
+        var result = FindSymbolEngine.Find(text, name, line, column, kind, containingType, cancellation);
 
         return new JObject
         {

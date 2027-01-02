@@ -41,13 +41,18 @@ public sealed partial class IdeActions(DTE2 dte)
         "packageUpdate" => new PackageActions(dte).UpdateAsync(args),
         "extensionInstall" => new ExtensionActions().InstallAsync(args),
         // Read-only lookup over the file's bytes on disk: it does not need the UI thread.
-        "findSymbol" => Task.Run<object>(() => FindSymbolReply.Build(
-            File.ReadAllBytes(RequireString(args, "file")),
-            RequireString(args, "name"),
-            OptionalInt(args, "line"),
-            OptionalInt(args, "column"),
-            OptionalString(args, "kind"),
-            OptionalString(args, "containingType"))),
+        "findSymbol" => Task.Run<object>(() =>
+        {
+            using var timeout = new System.Threading.CancellationTokenSource(FindSymbolReply.DefaultTimeout);
+            return FindSymbolReply.Build(
+                File.ReadAllBytes(RequireString(args, "file")),
+                RequireString(args, "name"),
+                OptionalInt(args, "line"),
+                OptionalInt(args, "column"),
+                OptionalString(args, "kind"),
+                OptionalString(args, "containingType"),
+                timeout.Token);
+        }),
         "renameSymbol" => OnUiThread(() => CodeModelActions.RenameSymbolAsync(
             RequireString(args, "file"),
             RequireInt(args, "line"),
