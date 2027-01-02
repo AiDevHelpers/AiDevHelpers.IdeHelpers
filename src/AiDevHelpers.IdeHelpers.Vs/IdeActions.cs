@@ -167,7 +167,7 @@ public sealed partial class IdeActions(DTE2 dte)
             OptionalBool(args, "confirm") == true),
         "listDocuments" => ListDocuments(),
         "listProjects" => ListProjects(),
-        "dirtyDocuments" => DirtyDocuments(),
+        "dirtyDocuments" => DirtyDocuments(OptionalBool(args, "includeLarge") == true),
         "saveDocument" => SaveDocument(RequireString(args, "file"), OptionalBool(args, "confirm") == true),
         "closeDocument" => CloseDocument(RequireString(args, "file"), OptionalBool(args, "discardChanges") == true, OptionalBool(args, "confirm") == true),
         "undoGroup" => UndoGroup(RequireString(args, "name"), args, OptionalBool(args, "confirm") == true),
@@ -234,9 +234,6 @@ public sealed partial class IdeActions(DTE2 dte)
     private const int MaxSearchMatches = 500;
 
     private const string SolutionFolderKind = "{66A26720-8FB5-11D2-AA7E-00C04F688DDE}";
-
-    // Unsaved text of open text documents, for the code index. A buffer over the cap is left to the index's disk pass.
-    private const int MaxDirtyTextChars = 2_000_000;
 
     // Labels of the info bar buttons: the actions argument is an array of { "label": "..." } objects.
     private static IReadOnlyList<string> InfoBarLabels(JToken args)

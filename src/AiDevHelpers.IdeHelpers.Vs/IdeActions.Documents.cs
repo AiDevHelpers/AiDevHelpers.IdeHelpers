@@ -271,9 +271,9 @@ public sealed partial class IdeActions
         return new { documents = list };
     }
 
-    private object DirtyDocuments()
+    private object DirtyDocuments(bool includeLarge)
     {
-        var list = new List<object>();
+        var dirty = new List<(string File, string Text)>();
         foreach (Document document in dte.Documents)
         {
             if (document.Saved || !Path.IsPathRooted(document.FullName) || document.Object("TextDocument") is not TextDocument text)
@@ -281,14 +281,10 @@ public sealed partial class IdeActions
                 continue;
             }
 
-            var content = text.StartPoint.CreateEditPoint().GetText(text.EndPoint);
-            if (content.Length <= MaxDirtyTextChars)
-            {
-                list.Add(new { file = document.FullName, text = content });
-            }
+            dirty.Add((document.FullName, text.StartPoint.CreateEditPoint().GetText(text.EndPoint)));
         }
 
-        return new { documents = list };
+        return DirtyDocumentsReply.Build(dirty, includeLarge);
     }
 
     private object SaveDocument(string file, bool confirm)
