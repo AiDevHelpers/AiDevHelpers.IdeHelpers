@@ -46,6 +46,13 @@ public static class FindSymbolReply
         };
     }
 
+    /// <summary>SHA-256 of the bytes as lowercase hex. Portable to net48, which lacks <c>SHA256.HashData</c>.</summary>
+    public static string Sha256Hex(byte[] bytes)
+    {
+        using var sha = SHA256.Create();
+        return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", string.Empty).ToLowerInvariant();
+    }
+
     // A byte order mark selects its encoding; without one, UTF-8 is assumed. Invalid UTF-8 throws rather than guessing.
     public static string Decode(byte[] bytes)
     {
