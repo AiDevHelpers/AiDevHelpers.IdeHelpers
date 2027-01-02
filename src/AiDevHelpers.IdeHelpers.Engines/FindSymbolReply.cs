@@ -47,7 +47,7 @@ public static class FindSymbolReply
     }
 
     // A byte order mark selects its encoding; without one, UTF-8 is assumed. Invalid UTF-8 throws rather than guessing.
-    private static string Decode(byte[] bytes)
+    public static string Decode(byte[] bytes)
     {
         if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
         {
