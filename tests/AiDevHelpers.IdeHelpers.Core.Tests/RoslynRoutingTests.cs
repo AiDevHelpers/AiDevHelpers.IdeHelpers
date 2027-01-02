@@ -95,6 +95,44 @@ public class RoslynRoutingTests
     }
 
     [Fact]
+    public void findSymbol_on_a_vs_code_solution_routes_to_the_helper_of_the_file_framework()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "find-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "Modern"));
+        File.WriteAllText(Path.Combine(dir, "Modern", "Modern.csproj"), SdkNet10);
+        var file = Path.Combine(dir, "Modern", "Class1.cs");
+
+        var route = RoslynRouting.Decide("findSymbol", "VsCode", @"F:\repo\App.slnx", file, (solution, framework) => framework == "net10" ? Net10 : null);
+
+        Assert.Equal(RoslynRouteKind.Helper, route.Kind);
+        Assert.Equal(Net10, route.Helper);
+    }
+
+    [Fact]
+    public void findSymbol_refuses_when_no_helper_of_the_file_framework_is_running()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "find-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "Legacy"));
+        File.WriteAllText(Path.Combine(dir, "Legacy", "Legacy.csproj"), Legacy);
+        var file = Path.Combine(dir, "Legacy", "Class1.cs");
+
+        var route = RoslynRouting.Decide("findSymbol", "VsCode", @"F:\repo\App.slnx", file, (solution, framework) => null);
+
+        Assert.Equal(RoslynRouteKind.NoHelper, route.Kind);
+    }
+
+    [Fact]
+    public void findSymbol_on_a_visual_studio_or_unspecified_solution_never_reaches_the_roslyn_helper()
+    {
+        var called = false;
+        Func<string, string, RoslynHelperManifest?> find = (solution, framework) => { called = true; return Net10; };
+
+        Assert.Equal(RoslynRouteKind.Bridge, RoslynRouting.Decide("findSymbol", "VisualStudio", @"F:\repo\App.slnx", null, find).Kind);
+        Assert.Equal(RoslynRouteKind.Bridge, RoslynRouting.Decide("findSymbol", null, @"F:\repo\App.slnx", null, find).Kind);
+        Assert.False(called);
+    }
+
+    [Fact]
     public void an_action_whose_files_span_both_frameworks_is_refused()
     {
         var dir = Path.Combine(Path.GetTempPath(), "span-" + Guid.NewGuid().ToString("N"));

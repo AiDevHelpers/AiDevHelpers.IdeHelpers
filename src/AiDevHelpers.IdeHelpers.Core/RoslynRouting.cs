@@ -124,7 +124,7 @@ public static class RoslynRouting
     public static readonly HashSet<string> Actions = new(StringComparer.Ordinal)
     {
         "addEnumMember", "addInterfaceMember", "addMember", "addMethod", "addOverload", "addType", "changeSignature",
-        "deleteMember", "deleteType", "editEnumMember", "editMember", "editMethod", "editType", "generateConstructor",
+        "deleteMember", "deleteType", "editEnumMember", "editMember", "editMethod", "editType", "findSymbol", "generateConstructor",
         "implementMembers", "listUnused", "moveType", "renameNamespace", "renameSymbol", "tddAddTest", "tddUpdateTest",
         "threadParameter",
     };
